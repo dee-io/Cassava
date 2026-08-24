@@ -10,6 +10,8 @@
  * surfaced in the UI; a demo result is never presented as a real diagnosis.
  */
 
+import { Platform } from "react-native";
+
 import { DISEASE_ORDER, getDisease, type DiseaseCode } from "@/constants/diseases";
 import { demoClassify } from "@/services/demoClassifier";
 import { preprocessImage } from "@/services/preprocess";
@@ -23,6 +25,19 @@ import labels from "../../assets/model/labels.json";
 interface TensorflowModel {
   run(inputs: unknown[]): Promise<unknown[]>;
 }
+
+type Delegate = "android-gpu" | "core-ml" | "default";
+
+/**
+ * Delegates to try, in order. The hardware-accelerated ones are attempted
+ * first and "default" (CPU) always succeeds, so loading degrades rather than
+ * fails on a device without GPU support.
+ */
+const DELEGATES: Delegate[] = Platform.select({
+  android: ["android-gpu", "default"],
+  ios: ["core-ml", "default"],
+  default: ["default"],
+});
 
 /**
  * The label manifest written by `export_tflite.py` is the contract between the
@@ -78,6 +93,7 @@ class TFLiteClassifier implements Classifier {
   private model: TensorflowModel | null = null;
   private loading: Promise<void> | null = null;
   private fallbackReason: string | null = null;
+  private activeDelegate: Delegate | null = null;
 
   get demo(): boolean {
     return this.model === null && this.loading === null ? this.fallbackReason !== null : false;
@@ -86,6 +102,11 @@ class TFLiteClassifier implements Classifier {
   /** Why the app is in demo mode, or null when a real model is loaded. */
   get reason(): string | null {
     return this.fallbackReason;
+  }
+
+  /** Which delegate actually served the model, for latency reporting. */
+  get delegate(): Delegate | null {
+    return this.activeDelegate;
   }
 
   async load(): Promise<void> {
@@ -98,9 +119,29 @@ class TFLiteClassifier implements Classifier {
         const { loadTensorflowModel } = await import("react-native-fast-tflite");
         // Metro resolves this to the bundled asset; `scripts/ensure-model.js`
         // guarantees the path exists so the bundle always builds.
-        this.model = (await loadTensorflowModel(
-          require("../../assets/model/cassava_efficientnetb3.tflite"),
-        )) as unknown as TensorflowModel;
+        const source = require("../../assets/model/cassava_efficientnetb3.tflite");
+
+        // Try the GPU delegate first. A 300 x 300 EfficientNetB3 on the CPU
+        // alone is slow against the 500 ms target of Section 3.7, but the
+        // delegate is unavailable on some devices, so CPU stays the fallback
+        // rather than a hard requirement.
+        for (const delegate of DELEGATES) {
+          try {
+            this.model = (await loadTensorflowModel(
+              source,
+              delegate,
+            )) as unknown as TensorflowModel;
+            this.activeDelegate = delegate;
+            break;
+          } catch (delegateError) {
+            console.warn(
+              `[CassavaGuard] ${delegate} delegate unavailable: ` +
+                (delegateError instanceof Error ? delegateError.message : String(delegateError)),
+            );
+          }
+        }
+
+        if (!this.model) throw new Error("No TensorFlow Lite delegate could load the model.");
         this.fallbackReason = null;
       } catch (error) {
         this.model = null;

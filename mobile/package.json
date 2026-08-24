@@ -11,7 +11,10 @@
     "start": "expo start --dev-client",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "prebuild": "expo prebuild",
+    "prebuild": "expo prebuild --clean",
+    "build:dev": "eas build --profile development --platform android",
+    "build:apk": "eas build --profile preview --platform android",
+    "build:play": "eas build --profile production --platform android",
     "typecheck": "tsc --noEmit",
     "test": "jest"
   },

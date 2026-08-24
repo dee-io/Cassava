@@ -5,7 +5,9 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "splash": {
       "resizeMode": "contain",
       "backgroundColor": "#0d3b2e"
@@ -20,8 +22,18 @@
     },
     "android": {
       "package": "ng.edu.naub.cassavaguard",
-      "adaptiveIcon": { "backgroundColor": "#0d3b2e" },
-      "permissions": ["CAMERA", "READ_EXTERNAL_STORAGE"]
+      "adaptiveIcon": {
+        "backgroundColor": "#0d3b2e"
+      },
+      "permissions": [
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "plugins": [
       [
@@ -29,6 +41,13 @@
         {
           "photosPermission": "CassavaGuard reads leaf photos from your gallery for disease diagnosis.",
           "cameraPermission": "CassavaGuard uses the camera to photograph cassava leaves for disease diagnosis."
+        }
+      ],
+      [
+        "react-native-fast-tflite",
+        {
+          "enableAndroidGpuLibraries": true,
+          "enableCoreMLDelegate": true
         }
       ]
     ],
