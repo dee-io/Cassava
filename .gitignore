@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Training artefacts
+model/artifacts/
+model/data/
+*.h5
+*.keras
+*.tflite
+!mobile/assets/model/.gitkeep
+
+# Node / React Native
+node_modules/
+.expo/
+dist/
+web-build/
+*.log
+.DS_Store
+
+# Env
+.env
+.env.local
+
+# Bundled model binary (see mobile/assets/model/README.md)
+mobile/assets/model/*.tflite

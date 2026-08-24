@@ -1,0 +1,41 @@
+{
+  "classes": [
+    {
+      "index": 0,
+      "code": "CBB",
+      "label": "Cassava Bacterial Blight"
+    },
+    {
+      "index": 1,
+      "code": "CBSD",
+      "label": "Cassava Brown Streak Disease"
+    },
+    {
+      "index": 2,
+      "code": "CGM",
+      "label": "Cassava Green Mite Damage"
+    },
+    {
+      "index": 3,
+      "code": "CMD",
+      "label": "Cassava Mosaic Disease"
+    },
+    {
+      "index": 4,
+      "code": "Healthy",
+      "label": "Healthy"
+    }
+  ],
+  "input": {
+    "width": 224,
+    "height": 224,
+    "channels": 3,
+    "layout": "NHWC",
+    "dtype": "float32",
+    "normalization": "pixel / 255.0"
+  },
+  "output": {
+    "activation": "softmax",
+    "size": 5
+  }
+}

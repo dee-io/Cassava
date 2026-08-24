@@ -1,0 +1,14 @@
+# Section 3.8 - Implementation tools. Pinned to the versions available on the
+# Google Colab T4 runtime at the time of writing.
+tensorflow==2.16.1
+# Pinned explicitly: TFLite conversion is sensitive to the Keras version paired
+# with TensorFlow, and an unpinned `keras` resolves to a much newer release.
+keras==3.3.3
+numpy>=1.26,<2.1
+pandas>=2.0
+matplotlib>=3.8
+seaborn>=0.13
+opencv-python-headless>=4.9
+scikit-learn>=1.4
+pillow>=10.2
+pytest>=8.0

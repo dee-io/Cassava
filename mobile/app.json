@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "CassavaGuard",
+    "slug": "cassavaguard",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "assetBundlePatterns": ["**/*"],
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#0d3b2e"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ng.edu.naub.cassavaguard",
+      "infoPlist": {
+        "NSCameraUsageDescription": "CassavaGuard uses the camera to photograph cassava leaves for disease diagnosis.",
+        "NSPhotoLibraryUsageDescription": "CassavaGuard reads leaf photos from your gallery for disease diagnosis."
+      }
+    },
+    "android": {
+      "package": "ng.edu.naub.cassavaguard",
+      "adaptiveIcon": { "backgroundColor": "#0d3b2e" },
+      "permissions": ["CAMERA", "READ_EXTERNAL_STORAGE"]
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "CassavaGuard reads leaf photos from your gallery for disease diagnosis.",
+          "cameraPermission": "CassavaGuard uses the camera to photograph cassava leaves for disease diagnosis."
+        }
+      ]
+    ],
+    "extra": {
+      "modelAsset": "assets/model/cassava_hybrid.tflite"
+    }
+  }
+}
