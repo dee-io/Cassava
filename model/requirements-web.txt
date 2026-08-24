@@ -1,0 +1,7 @@
+# Section 3.8 - browser deployment. Kept separate from requirements.txt because
+# training and evaluation do not need the TensorFlow.js converter, and it pins
+# its own TensorFlow-compatible dependency set.
+#
+#     pip install -r requirements-web.txt
+#     python -m cassavaguard.export_tfjs --model artifacts/cassava_efficientnetb3.keras
+tensorflowjs>=4.17,<5

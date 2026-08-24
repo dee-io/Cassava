@@ -8,18 +8,21 @@ Cassava Disease Detection and Classification Using a Modified EfficientNetB3 Dee
 Learning Model and Leaf Image Analysis_** (Zubair Yahya, COS/23U/3597, Department of
 Computer Science, Nigerian Army University Biu, 2026).
 
-It contains two halves:
+It contains three parts:
 
 | Directory | What it is |
 |---|---|
-| [`model/`](model/) | The Python/TensorFlow training pipeline — data preparation, the modified EfficientNetB3 model, two-phase transfer learning, evaluation, and TensorFlow Lite export. |
+| [`model/`](model/) | The Python/TensorFlow training pipeline — data preparation, the modified EfficientNetB3 model, two-phase transfer learning, evaluation, and TensorFlow Lite / TensorFlow.js export. |
 | [`mobile/`](mobile/) | **CassavaGuard**, the React Native app that runs the exported model on-device. |
+| [`web/`](web/) | The same app in the browser: an installable, offline-capable web client that runs the same weights through TensorFlow.js. |
 
 ## What the system does
 
 A farmer photographs a cassava leaf; the app classifies it into one of five
 categories and shows a confidence score, the symptoms associated with that class,
-and what to do about it — entirely on the phone, with no network connection.
+and what to do about it — entirely on the phone, with no network connection. The
+two clients share a taxonomy, a preprocessing contract and a set of weights, so
+an installed app and a browser tab give the same answer for the same leaf.
 
 | Code | Class |
 |---|---|
@@ -96,16 +99,41 @@ npm run android      # or: npm run ios
 `react-native-fast-tflite` contains native code, so the app needs a development
 build — it will not run in Expo Go. See [`mobile/README.md`](mobile/README.md).
 
-Until a trained model is dropped into `mobile/assets/model/`, the app runs in a
-clearly-labelled **demo mode**: the interface is fully usable but every result is
-marked as placeholder output, never as a diagnosis.
+### Run the web app
+
+```bash
+cd web
+npm install
+npm run dev          # http://localhost:5173
+```
+
+Nothing native is involved, so this runs anywhere. `npm run build` produces a
+static `dist/` for any host. See [`web/README.md`](web/README.md).
+
+### Deploy a trained model to the clients
+
+```bash
+cd model
+python -m cassavaguard.export_tflite --model artifacts/cassava_efficientnetb3.keras   # -> mobile/
+pip install -r requirements-web.txt
+python -m cassavaguard.export_tfjs   --model artifacts/cassava_efficientnetb3.keras   # -> web/
+```
+
+Both exporters write `labels.json` from the same `DataConfig`, and both clients
+check it against their own taxonomy before running, so the three parts of the
+system cannot drift apart.
+
+Until a trained model is deployed, both clients run in a clearly-labelled
+**demo mode**: the interface is fully usable but every result is marked as
+placeholder output, never as a diagnosis.
 
 ## Tests
 
 ```bash
-cd model  && pytest -m "not slow"    # 34 unit tests
+cd model  && pytest -m "not slow"    # 41 unit tests
 cd model  && pytest -m slow          # end-to-end: train → evaluate → export → predict
 cd mobile && npm test && npm run typecheck
+cd web    && npm test && npm run typecheck    # 57 unit tests
 ```
 
 ## Already have a trained model?
@@ -142,6 +170,7 @@ model/
     evaluate.py       Accuracy, P/R/F1, AUC-ROC (one-vs-rest), confusion matrix, latency
     baselines.py      Comparison backbones for the Section 4.5 benchmark
     export_tflite.py  Quantised TFLite conversion + labels.json
+    export_tfjs.py    TensorFlow.js conversion for the web client
     predict.py        Single-image CLI inference
   notebooks/          Colab training notebook
   tests/              Unit and end-to-end tests
@@ -152,6 +181,14 @@ mobile/
   src/services/       Preprocessing, TFLite inference, history, reports
   src/constants/      Disease taxonomy, symptoms, treatment guidance
   assets/model/       Where the exported .tflite and labels.json go
+
+web/
+  index.html          The page; the app mounts into it
+  src/screens/        Scan, Analysing, Diagnosis, History, Guide
+  src/services/       Preprocessing, photo-quality checks, TensorFlow.js
+                      inference, IndexedDB history, reports
+  src/components/     Cards, banners, distribution bars, camera sheet
+  public/model/       Where the exported TensorFlow.js model and labels.json go
 ```
 
 ## Acknowledgements

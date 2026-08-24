@@ -1,4 +1,4 @@
-"""CassavaGuard - hybrid MobileNetV2 + EfficientNetB0 cassava disease classifier."""
+"""CassavaGuard - modified EfficientNetB3 cassava disease classifier."""
 
 from .config import CLASS_LABELS, CLASS_NAMES, NUM_CLASSES, Config, DEFAULT_CONFIG
 
