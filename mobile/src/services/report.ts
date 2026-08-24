@@ -30,7 +30,7 @@ export function formatReport(record: ScanRecord): string {
     "Recommended action:",
     ...disease.treatment.map((step) => `  - ${step}`),
     "",
-    "Generated on-device by CassavaGuard (MobileNetV2 + EfficientNetB0 hybrid model).",
+    "Generated on-device by CassavaGuard (modified EfficientNetB3 model).",
     "This is a decision-support tool; confirm serious outbreaks with an agricultural",
     "extension officer.",
   ]

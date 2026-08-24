@@ -17,7 +17,7 @@ type Props = NativeStackScreenProps<RootStackParamList, "Processing">;
 const STAGES = [
   "Preparing leaf image…",
   "Extracting leaf features",
-  "Running hybrid CNN model",
+  "Running EfficientNetB3 model",
   "Scoring disease classes",
 ] as const;
 
@@ -87,7 +87,7 @@ export function ProcessingScreen({ navigation, route }: Props): React.JSX.Elemen
               Processing… {Math.round(progress * 100)}%
             </Text>
             <Text style={styles.stage}>{STAGES[stage]}</Text>
-            <Text style={styles.model}>MobileNetV2 + EfficientNetB0</Text>
+            <Text style={styles.model}>Modified EfficientNetB3</Text>
           </>
         )}
       </View>

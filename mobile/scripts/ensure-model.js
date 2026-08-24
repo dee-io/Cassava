@@ -15,7 +15,7 @@ const path = require("node:path");
 const MODEL_PATH = path.join(__dirname, "..", "assets", "model", "cassava_efficientnetb3.tflite");
 const PLACEHOLDER_NOTE = Buffer.from(
   "CASSAVAGUARD_PLACEHOLDER\n" +
-    "This is not a TensorFlow Lite model. Train the hybrid model and run:\n" +
+    "This is not a TensorFlow Lite model. Train the model and run:\n" +
     "  python -m cassavaguard.export_tflite --model artifacts/cassava_efficientnetb3.keras\n",
   "utf8",
 );
