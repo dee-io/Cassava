@@ -1,8 +1,11 @@
 """Baseline benchmarking for Objective 3 / Section 4.5.
 
-Trains the same classification head on each single backbone (MobileNetV2 alone,
-EfficientNetB0 alone) under identical data, splits and hyperparameters, so the
-contribution of the hybrid fusion can be attributed rather than assumed.
+Trains the same classification head on a range of standard backbones under
+identical data, splits and hyperparameters, so the advantage of the modified
+EfficientNetB3 is measured rather than asserted. The comparison set covers the
+architectures reviewed in Chapter Two: a smaller member of the same family
+(EfficientNetB0), a mobile-first network (MobileNetV2), and the VGG-16 and
+ResNet-50 models used by Shaik et al. (2024) and Snigdha et al. (2025).
 """
 
 from __future__ import annotations
@@ -11,7 +14,7 @@ import argparse
 import json
 import logging
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from tensorflow import keras
 from tensorflow.keras import layers
@@ -24,19 +27,36 @@ from .train import apply_class_weights, build_callbacks
 
 LOGGER = logging.getLogger(__name__)
 
-BACKBONES = {
-    "mobilenetv2": (keras.applications.MobileNetV2, (2.0, -1.0)),
-    "efficientnetb0": (keras.applications.EfficientNetB0, (255.0, 0.0)),
+#: Each entry pairs a constructor with the preprocessing its ImageNet weights
+#: expect, applied to pixels already rescaled from [0, 1] back to [0, 255].
+BACKBONES: dict[str, tuple[Callable[..., keras.Model], Callable]] = {
+    "efficientnetb0": (
+        keras.applications.EfficientNetB0,
+        keras.applications.efficientnet.preprocess_input,
+    ),
+    "efficientnetb3": (
+        keras.applications.EfficientNetB3,
+        keras.applications.efficientnet.preprocess_input,
+    ),
+    "mobilenetv2": (
+        keras.applications.MobileNetV2,
+        keras.applications.mobilenet_v2.preprocess_input,
+    ),
+    "resnet50": (
+        keras.applications.ResNet50,
+        keras.applications.resnet50.preprocess_input,
+    ),
+    "vgg16": (keras.applications.VGG16, keras.applications.vgg16.preprocess_input),
 }
 
 
-def build_single_backbone_model(
+def build_baseline_model(
     name: str, data_cfg: DataConfig, model_cfg: ModelConfig
 ) -> keras.Model:
-    """Same head as the hybrid model, but fed by one backbone only."""
+    """The proposed model's head, fed by a different backbone."""
     if name not in BACKBONES:
         raise ValueError(f"Unknown baseline {name!r}; choose from {sorted(BACKBONES)}")
-    constructor, (scale, offset) = BACKBONES[name]
+    constructor, preprocess_input = BACKBONES[name]
 
     backbone = constructor(
         input_shape=data_cfg.input_shape, include_top=False, weights=model_cfg.weights
@@ -44,9 +64,15 @@ def build_single_backbone_model(
     backbone.trainable = False
 
     inputs = keras.Input(shape=data_cfg.input_shape, name="leaf_image")
-    x = layers.Rescaling(scale, offset=offset, name=f"{name}_rescale")(inputs)
-    x = layers.GlobalAveragePooling2D(name=f"{name}_gap")(backbone(x, training=False))
-    x = layers.Dense(model_cfg.dense_units, activation="relu", name="dense_1")(x)
+    x = layers.Rescaling(255.0, name="to_raw_scale")(inputs)
+    x = layers.Lambda(preprocess_input, name=f"{name}_preprocess")(x)
+    x = layers.GlobalAveragePooling2D(name="global_pool")(backbone(x, training=False))
+
+    if model_cfg.head_batch_norm:
+        x = layers.BatchNormalization(name="head_batch_norm")(x)
+    if model_cfg.dense_units > 0:
+        x = layers.Dense(model_cfg.dense_units, activation="relu", name="dense_1")(x)
+
     x = layers.Dropout(model_cfg.dropout_rate, name="dropout_1")(x)
     outputs = layers.Dense(NUM_CLASSES, activation="softmax", name="predictions")(x)
     return keras.Model(inputs, outputs, name=f"baseline_{name}")
@@ -67,7 +93,7 @@ def run_baseline(
     if train_cfg.use_class_weights:
         train_ds = apply_class_weights(train_ds, compute_class_weights(splits.train.labels))
 
-    model = build_single_backbone_model(name, data_cfg, config.model)
+    model = build_baseline_model(name, data_cfg, config.model)
     compile_model(model, train_cfg.lr_phase1, loss=train_cfg.loss)
     model.fit(
         train_ds,
@@ -83,25 +109,56 @@ def run_baseline(
     return {
         "accuracy": report["accuracy"],
         "weighted_f1": report["weighted_avg"]["f1"],
+        "parameters": int(model.count_params()),
         "report": report,
     }
+
+
+def plot_comparison(results: dict[str, dict[str, Any]], destination: Path) -> Path:
+    """Figure 4.3 - proposed model against the baseline architectures."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    names = list(results)
+    accuracies = [results[name]["accuracy"] * 100 for name in names]
+    colours = ["#0f6b45" if name == "proposed" else "#8fb3c7" for name in names]
+
+    figure, axis = plt.subplots(figsize=(8, 4.5))
+    bars = axis.bar(names, accuracies, color=colours)
+    axis.bar_label(bars, fmt="%.1f%%", fontsize=9)
+    axis.set_ylabel("Test accuracy (%)")
+    axis.set_ylim(0, 100)
+    axis.set_title("Figure 4.3: Proposed model vs baseline architectures")
+    axis.grid(axis="y", alpha=0.3)
+    plt.setp(axis.get_xticklabels(), rotation=20, ha="right")
+    figure.tight_layout()
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(destination, dpi=150)
+    plt.close(figure)
+    return destination
 
 
 def main(argv: list[str] | None = None) -> None:  # pragma: no cover - CLI
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     defaults = Config()
-    parser = argparse.ArgumentParser(description="Train and score the single-backbone baselines.")
+    parser = argparse.ArgumentParser(description="Train and score the baseline models.")
     parser.add_argument("--data-dir", type=Path, default=defaults.data.data_dir)
     parser.add_argument("--artifact-dir", type=Path, default=defaults.train.artifact_dir)
     parser.add_argument("--epochs", type=int, default=defaults.train.epochs_phase1)
     parser.add_argument(
-        "--baselines", nargs="+", default=sorted(BACKBONES), choices=sorted(BACKBONES)
+        "--baselines",
+        nargs="+",
+        default=["efficientnetb0", "mobilenetv2", "resnet50", "vgg16"],
+        choices=sorted(BACKBONES),
     )
     parser.add_argument(
-        "--hybrid-model",
+        "--proposed-model",
         type=Path,
         default=None,
-        help="Optional trained hybrid .keras model to score alongside the baselines.",
+        help="Trained EfficientNetB3 .keras model to score alongside the baselines.",
     )
     args = parser.parse_args(argv)
 
@@ -115,19 +172,22 @@ def main(argv: list[str] | None = None) -> None:  # pragma: no cover - CLI
         for name in args.baselines
     }
 
-    if args.hybrid_model:
-        hybrid = keras.models.load_model(args.hybrid_model)
-        hybrid_results = evaluate(
-            hybrid, splits, config, artifact_dir=Path(args.artifact_dir) / "hybrid"
+    if args.proposed_model:
+        proposed = keras.models.load_model(args.proposed_model)
+        scored = evaluate(
+            proposed, splits, config, artifact_dir=Path(args.artifact_dir) / "proposed"
         )
-        results["hybrid"] = {
-            "accuracy": hybrid_results["test_accuracy"],
-            "weighted_f1": hybrid_results["classification_report"]["weighted_avg"]["f1"],
+        results["proposed"] = {
+            "accuracy": scored["test_accuracy"],
+            "weighted_f1": scored["classification_report"]["weighted_avg"]["f1"],
+            "parameters": int(proposed.count_params()),
         }
 
     destination = Path(args.artifact_dir) / "baseline_comparison.json"
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(json.dumps(results, indent=2), encoding="utf-8")
+    plot_comparison(results, Path(args.artifact_dir) / "figures" / "fig4.3_comparison.png")
+
     print(json.dumps({k: {"accuracy": v["accuracy"]} for k, v in results.items()}, indent=2))
 
 

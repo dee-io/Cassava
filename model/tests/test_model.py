@@ -1,4 +1,4 @@
-"""Tests for the hybrid architecture (Section 3.5.1, Figure 3.1)."""
+"""Tests for the modified EfficientNetB3 architecture (Section 3.5.1, Figure 3.2)."""
 
 from __future__ import annotations
 
@@ -12,105 +12,137 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from cassavaguard.config import NUM_CLASSES, DataConfig, ModelConfig
 from cassavaguard.model import (
-    build_hybrid_model,
+    build_model,
     compile_model,
-    get_backbones,
+    get_backbone,
     unfreeze_for_fine_tuning,
 )
 
 # Random init keeps the tests offline and fast; the ImageNet weights are only
-# needed for real training.
+# needed for real training. A reduced input size keeps them quick - the layer
+# structure under test does not depend on resolution.
 MODEL_CFG = ModelConfig(weights=None)
+DATA_CFG = DataConfig(image_size=(128, 128))
 
 
 @pytest.fixture(scope="module")
-def hybrid():
-    return build_hybrid_model(DataConfig(), MODEL_CFG)
+def model():
+    return build_model(DATA_CFG, MODEL_CFG)
 
 
-def test_input_and_output_shape(hybrid) -> None:
-    assert tuple(hybrid.input_shape[1:]) == (224, 224, 3)
-    assert tuple(hybrid.output_shape[1:]) == (NUM_CLASSES,)
+def test_input_and_output_shape(model) -> None:
+    assert tuple(model.input_shape[1:]) == (128, 128, 3)
+    assert tuple(model.output_shape[1:]) == (NUM_CLASSES,)
 
 
-def test_feature_fusion_is_2560_dimensional(hybrid) -> None:
-    # Figure 3.1: 1280 (MobileNetV2) + 1280 (EfficientNetB0).
-    fusion = hybrid.get_layer("feature_fusion")
-    assert fusion.output.shape[-1] == 2560
+def test_default_input_is_b3_native_resolution() -> None:
+    # EfficientNetB3 was trained at 300 x 300; Section 3.3.1 keeps that.
+    assert DataConfig().image_size == (300, 300)
+    assert DataConfig().input_shape == (300, 300, 3)
 
 
-def test_dense_head_matches_specification(hybrid) -> None:
-    assert hybrid.get_layer("dense_1").units == 512
-    assert hybrid.get_layer("dense_1").activation.__name__ == "relu"
-    assert hybrid.get_layer("dropout_1").rate == 0.5
-    assert hybrid.get_layer("predictions").activation.__name__ == "softmax"
+def test_backbone_is_efficientnetb3(model) -> None:
+    backbone = get_backbone(model)
+    assert "efficientnet" in backbone.name.lower()
+    # B3's final feature map is 1536 channels, unlike B0's 1280.
+    assert backbone.output.shape[-1] == 1536
 
 
-def test_backbones_are_frozen_in_phase_one(hybrid) -> None:
-    for backbone in get_backbones(hybrid):
-        assert backbone.trainable is False
+def test_pooling_produces_1536_dimensional_features(model) -> None:
+    assert model.get_layer("global_pool").output.shape[-1] == 1536
+
+
+def test_head_matches_specification(model) -> None:
+    assert model.get_layer("dense_1").units == 512
+    assert model.get_layer("dense_1").activation.__name__ == "relu"
+    assert model.get_layer("dropout_1").rate == 0.5
+    assert model.get_layer("predictions").activation.__name__ == "softmax"
+
+
+def test_stock_imagenet_top_is_removed(model) -> None:
+    # The replaced top is the whole point of "modified": 5 classes, not 1000.
+    assert model.get_layer("predictions").units == NUM_CLASSES
+
+
+def test_optional_batch_norm_head() -> None:
+    without = build_model(DATA_CFG, ModelConfig(weights=None, head_batch_norm=False))
+    with pytest.raises(ValueError):
+        without.get_layer("head_batch_norm")
+
+    with_bn = build_model(DATA_CFG, ModelConfig(weights=None, head_batch_norm=True))
+    assert with_bn.get_layer("head_batch_norm") is not None
+
+
+def test_head_without_dense_layer() -> None:
+    """dense_units=0 gives a pooling-straight-to-softmax head."""
+    minimal = build_model(DATA_CFG, ModelConfig(weights=None, dense_units=0))
+
+    with pytest.raises(ValueError):
+        minimal.get_layer("dense_1")
+    assert tuple(minimal.output_shape[1:]) == (NUM_CLASSES,)
+
+
+def test_backbone_is_frozen_in_phase_one(model) -> None:
+    assert get_backbone(model).trainable is False
 
 
 def test_fine_tuning_unfreezes_only_upper_layers() -> None:
-    model = build_hybrid_model(DataConfig(), MODEL_CFG)
-    before = len(model.trainable_weights)
+    fresh = build_model(DATA_CFG, MODEL_CFG)
+    before = len(fresh.trainable_weights)
 
-    unfreeze_for_fine_tuning(model, MODEL_CFG)
+    unfreeze_for_fine_tuning(fresh, MODEL_CFG)
 
-    assert len(model.trainable_weights) > before
-    for backbone in get_backbones(model):
-        trainable = [layer.trainable for layer in backbone.layers]
-        assert any(trainable), "no layer was unfrozen"
-        assert not all(trainable), "the whole backbone was unfrozen"
-        # Lower layers stay frozen; upper layers train.
-        assert not trainable[0]
-        assert trainable[-1]
+    assert len(fresh.trainable_weights) > before
+    trainable = [layer.trainable for layer in get_backbone(fresh).layers]
+    assert any(trainable), "no layer was unfrozen"
+    assert not all(trainable), "the whole backbone was unfrozen"
+    assert not trainable[0], "the input-side layers should stay frozen"
+    assert trainable[-1], "the top-side layers should train"
 
 
 def test_batchnorm_stays_frozen_during_fine_tuning() -> None:
     from tensorflow.keras import layers
 
-    model = build_hybrid_model(DataConfig(), MODEL_CFG)
-    unfreeze_for_fine_tuning(model, MODEL_CFG)
+    fresh = build_model(DATA_CFG, MODEL_CFG)
+    unfreeze_for_fine_tuning(fresh, MODEL_CFG)
 
-    for backbone in get_backbones(model):
-        for layer in backbone.layers:
-            if isinstance(layer, layers.BatchNormalization):
-                assert layer.trainable is False
+    for layer in get_backbone(fresh).layers:
+        if isinstance(layer, layers.BatchNormalization):
+            assert layer.trainable is False
 
 
-def test_forward_pass_returns_probability_distribution(hybrid) -> None:
-    batch = np.random.rand(2, 224, 224, 3).astype(np.float32)
-    probabilities = hybrid.predict(batch, verbose=0)
+def test_forward_pass_returns_probability_distribution(model) -> None:
+    batch = np.random.rand(2, 128, 128, 3).astype(np.float32)
+    probabilities = model.predict(batch, verbose=0)
 
     assert probabilities.shape == (2, NUM_CLASSES)
     assert np.allclose(probabilities.sum(axis=1), 1.0, atol=1e-5)
     assert (probabilities >= 0).all()
 
 
-def test_compile_sets_adam_and_required_metrics(hybrid) -> None:
-    compile_model(hybrid, 1e-3)
-    assert hybrid.optimizer.__class__.__name__ == "Adam"
+def test_compile_sets_adam_and_required_metrics(model) -> None:
+    compile_model(model, 1e-3)
+    assert model.optimizer.__class__.__name__ == "Adam"
 
     # Keras 3 only materialises the individual metric names once the compiled
     # metrics have seen a batch, so evaluate one before reading them back.
-    images = np.random.rand(2, 224, 224, 3).astype(np.float32)
+    images = np.random.rand(2, 128, 128, 3).astype(np.float32)
     labels = np.eye(NUM_CLASSES, dtype=np.float32)[[0, 1]]
-    results = hybrid.evaluate(images, labels, verbose=0, return_dict=True)
+    results = model.evaluate(images, labels, verbose=0, return_dict=True)
 
     assert {"accuracy", "precision", "recall", "auc"} <= set(results)
 
 
 def test_model_trains_one_step() -> None:
     """A single gradient step must actually update the head weights."""
-    model = build_hybrid_model(DataConfig(), MODEL_CFG)
-    compile_model(model, 1e-3)
+    fresh = build_model(DATA_CFG, MODEL_CFG)
+    compile_model(fresh, 1e-3)
 
-    images = np.random.rand(4, 224, 224, 3).astype(np.float32)
+    images = np.random.rand(4, 128, 128, 3).astype(np.float32)
     labels = np.eye(NUM_CLASSES, dtype=np.float32)[[0, 1, 2, 3]]
-    before = model.get_layer("dense_1").get_weights()[0].copy()
+    before = fresh.get_layer("dense_1").get_weights()[0].copy()
 
-    model.fit(images, labels, epochs=1, batch_size=2, verbose=0)
+    fresh.fit(images, labels, epochs=1, batch_size=2, verbose=0)
 
-    after = model.get_layer("dense_1").get_weights()[0]
+    after = fresh.get_layer("dense_1").get_weights()[0]
     assert not np.allclose(before, after)

@@ -22,10 +22,15 @@ describe("model/app taxonomy contract", () => {
     expect(labels.classes.map((entry) => entry.index)).toEqual([0, 1, 2, 3, 4]);
   });
 
-  it("agrees with the preprocessing pipeline on input geometry", () => {
-    expect(labels.input.width).toBe(INPUT_WIDTH);
-    expect(labels.input.height).toBe(INPUT_HEIGHT);
+  it("is exported at EfficientNetB3's native 300 x 300 resolution", () => {
+    expect(labels.input.width).toBe(300);
+    expect(labels.input.height).toBe(300);
     expect(labels.input.channels).toBe(3);
+  });
+
+  it("drives the preprocessing pipeline's input geometry", () => {
+    expect(INPUT_WIDTH).toBe(labels.input.width);
+    expect(INPUT_HEIGHT).toBe(labels.input.height);
     expect(labels.input.normalization).toBe("pixel / 255.0");
   });
 

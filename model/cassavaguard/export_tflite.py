@@ -2,7 +2,7 @@
 
 Produces the two files the React Native app expects in ``mobile/assets/model/``:
 
-    cassava_hybrid.tflite   the quantised classifier
+    cassava_efficientnetb3.tflite   the quantised classifier
     labels.json             class order + human-readable names + input contract
 """
 

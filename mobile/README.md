@@ -1,9 +1,9 @@
 # CassavaGuard — React Native app
 
 The mobile half of the system (Objective 4, Figure 3.6). Cross-platform Expo /
-React Native, running the quantised hybrid model **on-device** through TensorFlow
-Lite — no server, no network, which is the point: the farmers this targets often have
-neither (Section 1.6).
+React Native, running the quantised **modified EfficientNetB3** model on-device
+through TensorFlow Lite — no server, no network, which is the point: the farmers this
+targets often have neither (Section 1.6).
 
 ## Screens
 
@@ -35,7 +35,7 @@ The app expects two files in `assets/model/`:
 
 | File | Source |
 |---|---|
-| `cassava_hybrid.tflite` | `python -m cassavaguard.export_tflite …` |
+| `cassava_efficientnetb3.tflite` | `python -m cassavaguard.export_tflite …` |
 | `labels.json` | written by the same command |
 
 Trained models are large binaries and are not committed. `npm start` / `npm run
@@ -55,24 +55,27 @@ the result screen, and a `MODE: DEMO` line in the shared report. Drop in a real
 
 ```
 Camera / gallery URI
-  → expo-image-manipulator resizes to 224 x 224   (Section 3.3.1, native, fast)
-  → jpeg-js decodes to RGBA                        (~150 KB of JS work)
+  → expo-image-manipulator resizes to 300 x 300   (Section 3.3.1, native, fast)
+  → jpeg-js decodes to RGBA
   → rgbaToTensor drops alpha, divides by 255       (Section 3.3.2)
   → react-native-fast-tflite runs the model
   → softmax renormalised, mapped onto the taxonomy
 ```
 
-Only the 224 x 224 image is decoded in JavaScript; resizing the multi-megapixel
+Only the already-resized image is decoded in JavaScript; resizing the multi-megapixel
 original happens in native code.
 
-`classifier.ts` validates `labels.json` against `src/constants/diseases.ts` at load
-and throws if the class order or input geometry disagrees — a silent mismatch would
-shift every prediction by one class.
+**The input resolution is not hard-coded.** `tensor.ts` reads it from
+`assets/model/labels.json`, which the Python exporter writes from the same config the
+model was trained with — so re-exporting at a different resolution retargets the app
+automatically. `classifier.ts` additionally validates the class order, geometry and
+normalisation rule at load and throws if any of them disagree, because a silent
+mismatch would shift every prediction by one class.
 
 ## Tests
 
 ```bash
-npm test            # 28 tests over the pure logic
+npm test            # 29 tests over the pure logic
 npm run typecheck   # tsc --noEmit, strict
 ```
 
@@ -94,7 +97,7 @@ src/constants/diseases.ts   Taxonomy, symptoms, treatment guidance
 src/services/
   classifier.ts             TFLite loading + inference, demo fallback
   preprocess.ts             Resize + decode (native deps)
-  tensor.ts                 Pure RGBA → normalised tensor
+  tensor.ts                 Pure RGBA → normalised tensor (geometry from labels.json)
   softmax.ts                Output vector → taxonomy mapping
   demoClassifier.ts         Placeholder backend, clearly labelled
   history.ts                On-device recent scans (AsyncStorage)

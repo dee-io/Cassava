@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,29 @@ def load_image(path: Path, data_cfg: DataConfig | None = None) -> np.ndarray:
     return tf.expand_dims(image, 0).numpy().astype(np.float32)
 
 
+def _config_for_input(
+    height: int, width: int, data_cfg: DataConfig | None
+) -> DataConfig:
+    """Align the preprocessing resolution with what the model actually expects.
+
+    Taking the size from the model rather than from the default config means a
+    model trained at a different resolution is still fed correctly - otherwise
+    the mismatch surfaces either as a shape error or, worse, as a silently
+    wrong resize.
+    """
+    data_cfg = data_cfg or DataConfig()
+    if data_cfg.image_size == (height, width):
+        return data_cfg
+
+    LOGGER.info(
+        "Model expects %dx%d; overriding the configured %dx%d preprocessing size.",
+        height,
+        width,
+        *data_cfg.image_size,
+    )
+    return replace(data_cfg, image_size=(height, width))
+
+
 def _format(probabilities: np.ndarray) -> dict[str, Any]:
     ranked = np.argsort(-probabilities)
     top = int(ranked[0])
@@ -45,7 +69,8 @@ def predict_keras(model_path: Path, image_path: Path, data_cfg: DataConfig | Non
     from tensorflow import keras
 
     model = keras.models.load_model(model_path)
-    batch = load_image(image_path, data_cfg)
+    _, height, width, _ = model.input_shape
+    batch = load_image(image_path, _config_for_input(height, width, data_cfg))
     return _format(np.asarray(model.predict(batch, verbose=0))[0])
 
 
@@ -55,7 +80,8 @@ def predict_tflite(model_path: Path, image_path: Path, data_cfg: DataConfig | No
     input_detail = interpreter.get_input_details()[0]
     output_detail = interpreter.get_output_details()[0]
 
-    batch = load_image(image_path, data_cfg)
+    _, height, width, _ = input_detail["shape"]
+    batch = load_image(image_path, _config_for_input(int(height), int(width), data_cfg))
     interpreter.set_tensor(input_detail["index"], batch)
     interpreter.invoke()
     return _format(np.asarray(interpreter.get_tensor(output_detail["index"]))[0])

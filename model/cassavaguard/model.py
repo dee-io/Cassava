@@ -1,22 +1,37 @@
-"""The hybrid MobileNetV2 + EfficientNetB0 classifier (Section 3.5, Figure 3.1).
+"""The modified EfficientNetB3 classifier (Section 3.5, Figure 3.2).
 
 Architecture
 ------------
-    Input (224 x 224 x 3, pixel values already rescaled to [0, 1])
-      |-- MobileNetV2   (ImageNet, top removed) -> GlobalAveragePooling -> 1280-d
-      |-- EfficientNetB0 (ImageNet, top removed) -> GlobalAveragePooling -> 1280-d
-      -> Concatenate                                                     -> 2560-d
+    Input (300 x 300 x 3, pixel values already rescaled to [0, 1])
+      -> Rescaling to the backbone's expected [0, 255] range
+      -> EfficientNetB3 (ImageNet, stock top removed)   -> 10 x 10 x 1536
+      -> GlobalAveragePooling2D                         -> 1536-d
+      -> [BatchNormalization]                             (optional)
       -> Dense(512, ReLU) -> Dropout(0.5)
       -> Dense(5, softmax)
 
-Note on backbone preprocessing
-------------------------------
-Section 3.3.2 fixes the model input at [0, 1], which keeps the mobile client
-simple: the React Native app only has to divide by 255. The two backbones,
-however, were pre-trained on different input scales, so the conversion is done
-*inside the graph* by a per-branch Rescaling layer. This preserves the
-documented external contract while feeding each backbone the distribution its
-ImageNet weights expect.
+What "modified" means
+---------------------
+EfficientNetB3 as published is a 1000-class ImageNet classifier. Three changes
+adapt it to cassava disease detection:
+
+1. **Replaced top.** The original classifier is discarded and a regularised
+   head - pooling, an optional normalisation step, a 512-unit ReLU bottleneck,
+   dropout at 0.5, and a 5-way softmax - is trained in its place.
+2. **Rescaled input.** The network takes images in [0, 1] (Section 3.3.2) so
+   the mobile client only has to divide by 255; the conversion back to the
+   scale the ImageNet weights expect happens inside the graph.
+3. **Partial fine-tuning.** Only the upper fraction of the backbone is
+   unfrozen in phase 2, with batch-normalisation statistics held fixed
+   (Section 3.6).
+
+Why EfficientNetB3
+------------------
+B3 sits at the point on the EfficientNet compound-scaling curve where accuracy
+is still rising steeply but the parameter count (~12M) remains small enough to
+quantise to a phone-sized TFLite model. Its 300 x 300 native resolution also
+preserves more of the fine leaf texture - the vein chlorosis of CBSD, the
+speckling of CGM - than the 224 x 224 inputs used by smaller backbones.
 """
 
 from __future__ import annotations
@@ -31,105 +46,90 @@ from .config import NUM_CLASSES, DataConfig, ModelConfig
 
 LOGGER = logging.getLogger(__name__)
 
-MOBILENET_BRANCH = "mobilenetv2_branch"
-EFFICIENTNET_BRANCH = "efficientnetb0_branch"
+BACKBONE_NAME = "efficientnetb3_backbone"
 
 
-def _construct(constructor, input_shape, weights, name: str) -> keras.Model:
-    """Instantiate a backbone, naming it if the installed Keras allows it.
+def _build_backbone(
+    input_shape: tuple[int, int, int], weights: str | None
+) -> keras.Model:
+    """Instantiate EfficientNetB3, naming it if the installed Keras allows it.
 
     Keras 3 accepts ``name`` on the application constructors; Keras 2 does not,
-    and its models cannot be renamed after construction. ``get_backbones``
+    and its models cannot be renamed after construction. ``get_backbone``
     therefore matches on a name *substring* so both behave identically.
     """
     try:
-        return constructor(
-            input_shape=input_shape, include_top=False, weights=weights, name=name
+        return keras.applications.EfficientNetB3(
+            input_shape=input_shape,
+            include_top=False,
+            weights=weights,
+            name=BACKBONE_NAME,
         )
     except TypeError:
-        return constructor(input_shape=input_shape, include_top=False, weights=weights)
+        return keras.applications.EfficientNetB3(
+            input_shape=input_shape, include_top=False, weights=weights
+        )
 
 
-def _build_backbones(
-    input_shape: tuple[int, int, int], weights: str | None
-) -> tuple[keras.Model, keras.Model]:
-    mobilenet = _construct(
-        keras.applications.MobileNetV2, input_shape, weights, MOBILENET_BRANCH
-    )
-    efficientnet = _construct(
-        keras.applications.EfficientNetB0, input_shape, weights, EFFICIENTNET_BRANCH
-    )
-    return mobilenet, efficientnet
-
-
-def build_hybrid_model(
+def build_model(
     data_cfg: DataConfig | None = None,
     model_cfg: ModelConfig | None = None,
 ) -> keras.Model:
-    """Assemble the hybrid model with both backbones frozen (training phase 1)."""
+    """Assemble the classifier with the backbone frozen (training phase 1)."""
     data_cfg = data_cfg or DataConfig()
     model_cfg = model_cfg or ModelConfig()
 
     inputs = keras.Input(shape=data_cfg.input_shape, name="leaf_image")
 
-    mobilenet, efficientnet = _build_backbones(data_cfg.input_shape, model_cfg.weights)
-    mobilenet.trainable = False
-    efficientnet.trainable = False
+    backbone = _build_backbone(data_cfg.input_shape, model_cfg.weights)
+    backbone.trainable = False
 
-    # [0, 1] -> [-1, 1] for MobileNetV2.
-    mobilenet_input = layers.Rescaling(2.0, offset=-1.0, name="mobilenet_rescale")(inputs)
-    # [0, 1] -> [0, 255] for EfficientNetB0, which normalises internally.
-    efficientnet_input = layers.Rescaling(255.0, name="efficientnet_rescale")(inputs)
+    # [0, 1] -> [0, 255]: Keras' EfficientNet applies its own normalisation
+    # internally and expects raw-scale pixels at the input.
+    x = layers.Rescaling(255.0, name="backbone_rescale")(inputs)
+    x = backbone(x, training=False)
+    x = layers.GlobalAveragePooling2D(name="global_pool")(x)
 
-    mobilenet_features = layers.GlobalAveragePooling2D(name="mobilenet_gap")(
-        mobilenet(mobilenet_input, training=False)
-    )
-    efficientnet_features = layers.GlobalAveragePooling2D(name="efficientnet_gap")(
-        efficientnet(efficientnet_input, training=False)
-    )
+    if model_cfg.head_batch_norm:
+        x = layers.BatchNormalization(name="head_batch_norm")(x)
 
-    # Feature fusion by concatenation (Section 3.5.1): 1280 + 1280 = 2560.
-    fused = layers.Concatenate(name="feature_fusion")(
-        [mobilenet_features, efficientnet_features]
-    )
+    if model_cfg.dense_units > 0:
+        x = layers.Dense(model_cfg.dense_units, activation="relu", name="dense_1")(x)
 
-    x = layers.Dense(model_cfg.dense_units, activation="relu", name="dense_1")(fused)
     x = layers.Dropout(model_cfg.dropout_rate, name="dropout_1")(x)
-    outputs = layers.Dense(NUM_CLASSES, activation="softmax", dtype="float32", name="predictions")(x)
+    outputs = layers.Dense(
+        NUM_CLASSES, activation="softmax", dtype="float32", name="predictions"
+    )(x)
 
-    model = keras.Model(inputs=inputs, outputs=outputs, name="cassavaguard_hybrid")
+    model = keras.Model(inputs=inputs, outputs=outputs, name="cassavaguard_efficientnetb3")
     LOGGER.info(
-        "Built hybrid model: %d total parameters (%d trainable in phase 1)",
+        "Built modified EfficientNetB3: %d total parameters (%d trainable in phase 1)",
         model.count_params(),
         sum(int(tf.size(w)) for w in model.trainable_weights),
     )
     return model
 
 
-def get_backbones(model: keras.Model) -> tuple[keras.Model, keras.Model]:
-    """Retrieve the two backbone sub-models from an assembled hybrid model.
+def get_backbone(model: keras.Model) -> keras.Model:
+    """Retrieve the EfficientNetB3 sub-model from an assembled classifier.
 
     Matches on a name substring rather than an exact name so the lookup works
-    whether or not the installed Keras honoured the requested layer names.
+    whether or not the installed Keras honoured the requested layer name.
     """
     nested = [layer for layer in model.layers if isinstance(layer, keras.Model)]
-
-    def find(needle: str) -> keras.Model:
-        for layer in nested:
-            if needle in layer.name.lower():
-                return layer
-        raise ValueError(
-            f"No {needle} backbone in {model.name}; "
-            f"nested models are {[layer.name for layer in nested]}"
-        )
-
-    return find("mobilenet"), find("efficientnet")
+    for layer in nested:
+        if "efficientnet" in layer.name.lower():
+            return layer
+    raise ValueError(
+        f"No EfficientNet backbone in {model.name}; "
+        f"nested models are {[layer.name for layer in nested]}"
+    )
 
 
 def unfreeze_for_fine_tuning(
     model: keras.Model, model_cfg: ModelConfig | None = None
 ) -> keras.Model:
-    """Phase 2 of Figure 3.5: unfreeze the *upper* layers of both backbones.
+    """Phase 2 of Figure 3.5: unfreeze the *upper* layers of the backbone.
 
     Lower layers stay frozen because they encode generic edge and texture
     filters that transfer directly from ImageNet. BatchNormalization layers are
@@ -138,23 +138,23 @@ def unfreeze_for_fine_tuning(
     rate.
     """
     model_cfg = model_cfg or ModelConfig()
-    fraction = model_cfg.fine_tune_fraction
+    backbone = get_backbone(model)
+    backbone.trainable = True
 
-    for backbone in get_backbones(model):
-        backbone.trainable = True
-        cutoff = int(len(backbone.layers) * (1.0 - fraction))
-        for index, layer in enumerate(backbone.layers):
-            if isinstance(layer, layers.BatchNormalization):
-                layer.trainable = False
-            else:
-                layer.trainable = index >= cutoff
-        trainable = sum(1 for layer in backbone.layers if layer.trainable)
-        LOGGER.info(
-            "%s: %d/%d layers unfrozen for fine-tuning",
-            backbone.name,
-            trainable,
-            len(backbone.layers),
-        )
+    cutoff = int(len(backbone.layers) * (1.0 - model_cfg.fine_tune_fraction))
+    for index, layer in enumerate(backbone.layers):
+        if isinstance(layer, layers.BatchNormalization):
+            layer.trainable = False
+        else:
+            layer.trainable = index >= cutoff
+
+    trainable = sum(1 for layer in backbone.layers if layer.trainable)
+    LOGGER.info(
+        "%s: %d/%d layers unfrozen for fine-tuning",
+        backbone.name,
+        trainable,
+        len(backbone.layers),
+    )
     return model
 
 

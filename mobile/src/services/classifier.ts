@@ -1,9 +1,9 @@
 /**
  * On-device inference (Objective 4 / Section 3.8).
  *
- * The quantised hybrid model runs locally through TensorFlow Lite, so a farmer
- * with no mobile data can still get a diagnosis in the field - the motivation
- * given in Section 1.6.
+ * The quantised EfficientNetB3 model runs locally through TensorFlow Lite, so a
+ * farmer with no mobile data can still get a diagnosis in the field - the
+ * motivation given in Section 1.6.
  *
  * If no trained model has been bundled yet, the app falls back to a clearly
  * labelled demo backend so the interface can still be exercised. `demo` is
@@ -13,6 +13,7 @@
 import { DISEASE_ORDER, getDisease, type DiseaseCode } from "@/constants/diseases";
 import { demoClassify } from "@/services/demoClassifier";
 import { preprocessImage } from "@/services/preprocess";
+import { INPUT_HEIGHT, INPUT_WIDTH } from "@/services/tensor";
 import { argmax, toProbabilities } from "@/services/softmax";
 import type { Classifier, Prediction } from "@/services/types";
 
@@ -42,10 +43,17 @@ function assertTaxonomyMatchesModel(): void {
     );
   }
 
-  if (labels.input.width !== 224 || labels.input.height !== 224) {
+  if (labels.input.width !== INPUT_WIDTH || labels.input.height !== INPUT_HEIGHT) {
     throw new Error(
       `Model expects ${labels.input.width}x${labels.input.height} input, but the ` +
-        "preprocessing pipeline produces 224x224.",
+        `preprocessing pipeline produces ${INPUT_WIDTH}x${INPUT_HEIGHT}.`,
+    );
+  }
+
+  if (labels.input.normalization !== "pixel / 255.0") {
+    throw new Error(
+      `Model was exported with normalization "${labels.input.normalization}", but ` +
+        "the app divides by 255. Update preprocessing to match.",
     );
   }
 }
@@ -91,7 +99,7 @@ class TFLiteClassifier implements Classifier {
         // Metro resolves this to the bundled asset; `scripts/ensure-model.js`
         // guarantees the path exists so the bundle always builds.
         this.model = (await loadTensorflowModel(
-          require("../../assets/model/cassava_hybrid.tflite"),
+          require("../../assets/model/cassava_efficientnetb3.tflite"),
         )) as unknown as TensorflowModel;
         this.fallbackReason = null;
       } catch (error) {

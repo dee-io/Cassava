@@ -1,6 +1,6 @@
 """Two-phase transfer-learning training loop (Section 3.6, Table 3.2, Figure 3.5).
 
-Phase 1 - feature extraction : both backbones frozen, LR = 1e-3.
+Phase 1 - feature extraction : the EfficientNetB3 backbone frozen, LR = 1e-3.
 Phase 2 - fine-tuning        : upper backbone layers unfrozen, LR = 1e-5.
 
 Early stopping (patience 10, monitoring validation loss) and class weighting
@@ -26,7 +26,7 @@ from .data import (
     load_splits,
     save_split_manifest,
 )
-from .model import build_hybrid_model, compile_model, unfreeze_for_fine_tuning
+from .model import build_model, compile_model, unfreeze_for_fine_tuning
 
 LOGGER = logging.getLogger(__name__)
 
@@ -122,7 +122,7 @@ def train(
         class_weights = compute_class_weights(splits.train.labels)
         train_ds = apply_class_weights(train_ds, class_weights)
 
-    model = build_hybrid_model(data_cfg, model_cfg)
+    model = build_model(data_cfg, model_cfg)
 
     # ---- Phase 1: frozen backbones -------------------------------------
     LOGGER.info("Phase 1 - feature extraction (LR=%s)", train_cfg.lr_phase1)
@@ -158,7 +158,7 @@ def train(
         verbose=1,
     )
 
-    model_path = artifact_dir / "cassava_hybrid.keras"
+    model_path = artifact_dir / "cassava_efficientnetb3.keras"
     model.save(model_path)
     LOGGER.info("Saved trained model to %s", model_path)
 
@@ -175,7 +175,9 @@ def train(
 
 def build_arg_parser() -> argparse.ArgumentParser:
     defaults = Config()
-    parser = argparse.ArgumentParser(description="Train the CassavaGuard hybrid model.")
+    parser = argparse.ArgumentParser(
+        description="Train the modified EfficientNetB3 cassava classifier."
+    )
     parser.add_argument("--data-dir", type=Path, default=defaults.data.data_dir)
     parser.add_argument("--artifact-dir", type=Path, default=defaults.train.artifact_dir)
     parser.add_argument("--batch-size", type=int, default=defaults.train.batch_size)

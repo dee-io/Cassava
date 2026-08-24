@@ -1,7 +1,7 @@
 /** Build-time switches for the app. */
 
 /** Path of the bundled classifier, relative to the mobile project root. */
-export const MODEL_ASSET_PATH = "assets/model/cassava_hybrid.tflite";
+export const MODEL_ASSET_PATH = "assets/model/cassava_efficientnetb3.tflite";
 
 /**
  * Confidence below which the result screen warns the farmer rather than

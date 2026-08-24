@@ -1,18 +1,18 @@
 # CassavaGuard
 
-A mobile system for cassava disease detection and classification using hybrid deep
-learning and leaf image analysis.
+A mobile system for cassava disease detection and classification using a modified
+EfficientNetB3 deep learning model and leaf image analysis.
 
 This repository is the implementation of the methodology in **_A Mobile System for
-Cassava Disease Detection and Classification Using Hybrid Deep Learning and Leaf
-Image Analysis_** (Zubair Yahya, COS/23U/3597, Department of Computer Science,
-Nigerian Army University Biu, 2026).
+Cassava Disease Detection and Classification Using a Modified EfficientNetB3 Deep
+Learning Model and Leaf Image Analysis_** (Zubair Yahya, COS/23U/3597, Department of
+Computer Science, Nigerian Army University Biu, 2026).
 
 It contains two halves:
 
 | Directory | What it is |
 |---|---|
-| [`model/`](model/) | The Python/TensorFlow training pipeline — data preparation, the hybrid model, two-phase transfer learning, evaluation, and TensorFlow Lite export. |
+| [`model/`](model/) | The Python/TensorFlow training pipeline — data preparation, the modified EfficientNetB3 model, two-phase transfer learning, evaluation, and TensorFlow Lite export. |
 | [`mobile/`](mobile/) | **CassavaGuard**, the React Native app that runs the exported model on-device. |
 
 ## What the system does
@@ -31,24 +31,37 @@ and what to do about it — entirely on the phone, with no network connection.
 
 ## The model
 
-Two ImageNet-pretrained backbones run in parallel and their pooled features are
-fused by concatenation (Figure 3.1 of the dissertation):
+A single ImageNet-pretrained EfficientNetB3 backbone with a replaced, regularised
+classification head (Figure 3.2 of the dissertation):
 
 ```
-Input 224 x 224 x 3, pixels scaled to [0, 1]
-  ├── MobileNetV2   (3.4M params) → GlobalAveragePooling → 1280-d
-  └── EfficientNetB0 (5.3M params) → GlobalAveragePooling → 1280-d
-        → Concatenate → 2560-d
-        → Dense(512, ReLU) → Dropout(0.5)
-        → Dense(5, softmax)
+Input 300 x 300 x 3, pixels scaled to [0, 1]
+  → EfficientNetB3 (≈12M params, stock top removed) → 10 x 10 x 1536
+  → GlobalAveragePooling2D                          → 1536-d
+  → Dense(512, ReLU) → Dropout(0.5)
+  → Dense(5, softmax)
 ```
 
-MobileNetV2 contributes fine-grained local texture at very low cost; EfficientNetB0
-contributes broader compound-scaled structure. Concatenation was chosen over
-attention- or summation-based fusion because it adds no learnable parameters, which
-matters when the target is a mid-range Android handset.
+### What "modified" means
 
-Training runs in two phases (Figure 3.5): both backbones frozen at LR 1e-3, then the
+EfficientNetB3 as published is a 1000-class ImageNet classifier. Three changes adapt
+it to cassava disease detection:
+
+1. **Replaced top** — the original classifier is discarded and a regularised head
+   (pooling → 512-unit ReLU bottleneck → dropout at 0.5 → 5-way softmax) is trained
+   in its place.
+2. **Rescaled input** — the network takes images in `[0, 1]` so the mobile client
+   only divides by 255; the conversion back to the scale the ImageNet weights expect
+   happens inside the graph.
+3. **Partial fine-tuning** — only the upper 30% of the backbone is unfrozen in
+   phase 2, with batch-normalisation statistics held fixed.
+
+B3 sits where the EfficientNet compound-scaling curve still buys accuracy cheaply
+while staying small enough to quantise to a phone-sized model. Its 300 × 300 native
+resolution also preserves more fine leaf texture — the vein chlorosis of CBSD, the
+speckling of CGM — than the 224 × 224 inputs smaller backbones use.
+
+Training runs in two phases (Figure 3.5): the backbone frozen at LR 1e-3, then the
 upper layers unfrozen at LR 1e-5, with early stopping on validation loss and class
 weights to counter the heavy CMD imbalance in the dataset.
 
@@ -68,8 +81,8 @@ cd model
 pip install -r requirements.txt
 # Place the Kaggle dataset in model/data/ first — see model/README.md
 python -m cassavaguard.train --data-dir data --artifact-dir artifacts
-python -m cassavaguard.evaluate --model artifacts/cassava_hybrid.keras --data-dir data
-python -m cassavaguard.export_tflite --model artifacts/cassava_hybrid.keras --benchmark
+python -m cassavaguard.evaluate --model artifacts/cassava_efficientnetb3.keras --data-dir data
+python -m cassavaguard.export_tflite --model artifacts/cassava_efficientnetb3.keras --benchmark
 ```
 
 ### Run the app
@@ -90,17 +103,31 @@ marked as placeholder output, never as a diagnosis.
 ## Tests
 
 ```bash
-cd model  && pytest -m "not slow"    # 31 unit tests
+cd model  && pytest -m "not slow"    # 34 unit tests
 cd model  && pytest -m slow          # end-to-end: train → evaluate → export → predict
 cd mobile && npm test && npm run typecheck
 ```
 
+## Already have a trained model?
+
+If you trained EfficientNetB3 elsewhere, check that this pipeline's configuration
+matches the weights before loading them:
+
+```bash
+cd model
+python -m cassavaguard.inspect_model --model /path/to/your_model.keras
+```
+
+It prints the input resolution and the exact classification head, and ends with the
+`config.py` values to set so the two agree. The head is configurable
+(`ModelConfig.dense_units`, `dropout_rate`, `head_batch_norm`), so matching an
+existing model is a config change, not a code change.
+
 ## Status
 
-The pipeline and the app are complete and tested. **The model has not been trained on
-the real dataset yet** — that needs the Kaggle download and a GPU session. Chapter Four
-of the write-up still contains projected placeholder values; the notebook prints the
-real Tables 4.1/4.2 and saves the real Figures 4.1–4.4 to replace them.
+The pipeline and the app are complete and tested. Chapter Four of the write-up
+contains projected placeholder values until the real run is done; the notebook prints
+the real Tables 4.1/4.2 and saves the real Figures 4.1–4.4 to replace them.
 
 ## Layout
 
@@ -109,10 +136,11 @@ model/
   cassavaguard/
     config.py         Every hyperparameter, traceable to Chapter Three
     data.py           Dataset indexing, 70/15/15 stratified split, augmentation
-    model.py          The hybrid architecture
+    model.py          The modified EfficientNetB3 architecture
+    inspect_model.py  Report the architecture of an existing trained file
     train.py          Two-phase transfer learning
     evaluate.py       Accuracy, P/R/F1, AUC-ROC (one-vs-rest), confusion matrix, latency
-    baselines.py      Single-backbone baselines for the Section 4.5 comparison
+    baselines.py      Comparison backbones for the Section 4.5 benchmark
     export_tflite.py  Quantised TFLite conversion + labels.json
     predict.py        Single-image CLI inference
   notebooks/          Colab training notebook
@@ -130,4 +158,5 @@ mobile/
 
 Dataset: Mwebaze et al. (2019), *Cassava 2019 Fine-Grained Visual Categorization
 Challenge* — Makerere University AI Lab and IITA, distributed via Kaggle (CC BY 4.0).
-Architectures: Sandler et al. (2018) for MobileNetV2; Tan & Le (2019) for EfficientNet.
+Architecture: Tan & Le (2019), *EfficientNet: Rethinking Model Scaling for
+Convolutional Neural Networks*.

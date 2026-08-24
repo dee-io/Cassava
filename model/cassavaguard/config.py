@@ -1,8 +1,9 @@
-"""Central configuration for the CassavaGuard hybrid model.
+"""Central configuration for the modified EfficientNetB3 classifier.
 
 Every value here is traceable to the methodology in Chapter Three of
-"A Mobile System for Cassava Disease Detection and Classification Using
-Hybrid Deep Learning and Leaf Image Analysis" (Zubair Yahya, 2026).
+"A Mobile System for Cassava Disease Detection and Classification Using a
+Modified EfficientNetB3 Deep Learning Model and Leaf Image Analysis"
+(Zubair Yahya, 2026).
 """
 
 from __future__ import annotations
@@ -42,7 +43,10 @@ class DataConfig:
     csv_name: str = "train.csv"
     images_dirname: str = "train_images"
 
-    image_size: tuple[int, int] = (224, 224)   # 3.3.1 - standard input for both backbones
+    #: 3.3.1 - EfficientNetB3's native training resolution. Changing this alone is
+    #: enough to retarget the whole system: the exporter writes it into
+    #: labels.json, and the mobile app reads its input geometry from there.
+    image_size: tuple[int, int] = (300, 300)
     channels: int = 3                          # RGB
     rescale: float = 1.0 / 255.0               # 3.3.2 - normalise [0, 255] -> [0, 1]
 
@@ -70,11 +74,22 @@ class DataConfig:
 
 @dataclass(frozen=True)
 class ModelConfig:
-    """Hybrid architecture (Section 3.5.1, Figure 3.1)."""
+    """Modified EfficientNetB3 architecture (Section 3.5.1, Figure 3.2).
 
-    dense_units: int = 512        # Dense(512, ReLU)
-    dropout_rate: float = 0.5     # Dropout(0.5) on the dense layers
-    #: Fraction of each backbone's layers left trainable during phase 2.
+    "Modified" refers to three departures from the stock ImageNet network:
+    its 1000-class top is removed and replaced with the regularised head
+    configured below, the input is taken in [0, 1] rather than [0, 255], and
+    only the upper fraction of the backbone is fine-tuned (Section 3.6).
+    """
+
+    #: Units in the intermediate dense layer. Set to 0 for a head that goes
+    #: straight from pooling to the softmax classifier.
+    dense_units: int = 512
+    dropout_rate: float = 0.5     # Dropout(0.5) before the classifier
+    #: Batch normalisation between pooling and the dense layer. Off by default;
+    #: `inspect_model.py` reports whether a trained file has one.
+    head_batch_norm: bool = False
+    #: Fraction of the backbone's layers left trainable during phase 2.
     fine_tune_fraction: float = 0.30
     weights: str | None = "imagenet"
 
@@ -105,7 +120,7 @@ class ExportConfig:
     quantize: bool = True                 # dynamic-range quantisation -> ~18 MB
     representative_samples: int = 200     # used only for full int8 export
     int8: bool = False
-    tflite_name: str = "cassava_hybrid.tflite"
+    tflite_name: str = "cassava_efficientnetb3.tflite"
     labels_name: str = "labels.json"
     #: Target latency on a mid-range Android device (Section 3.7).
     target_latency_ms: float = 500.0

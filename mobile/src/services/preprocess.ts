@@ -2,9 +2,9 @@
  * Image preprocessing, mirroring Sections 3.3.1 and 3.3.2 of the methodology.
  *
  * A photo taken on a phone is a multi-megapixel JPEG; the model wants a
- * 224 x 224 x 3 float tensor in [0, 1]. The resize is delegated to the native
- * image pipeline (fast, hardware-backed) and only the final 224 x 224 JPEG is
- * decoded to pixels in JavaScript, which keeps the JS work to ~150 KB.
+ * 300 x 300 x 3 float tensor in [0, 1]. The resize is delegated to the native
+ * image pipeline (fast, hardware-backed) and only the already-small resized
+ * JPEG is decoded to pixels in JavaScript.
  */
 
 import { toByteArray } from "base64-js";
@@ -18,11 +18,11 @@ export { INPUT_CHANNELS, INPUT_HEIGHT, INPUT_SIZE, INPUT_WIDTH, rgbaToTensor } f
 export interface PreprocessResult {
   /** NHWC float32 tensor, values scaled to [0, 1]. */
   tensor: Float32Array;
-  /** URI of the resized 224 x 224 image, suitable for on-screen preview. */
+  /** URI of the resized image, suitable for on-screen preview. */
   previewUri: string;
 }
 
-/** Resize to 224 x 224 (3.3.1) and return the JPEG bytes plus a preview URI. */
+/** Resize to the model's input size (3.3.1) and return JPEG bytes plus a preview URI. */
 async function resizeToInput(uri: string): Promise<{ base64: string; uri: string }> {
   const result = await ImageManipulator.manipulateAsync(
     uri,

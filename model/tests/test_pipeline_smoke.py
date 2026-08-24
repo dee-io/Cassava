@@ -1,9 +1,9 @@
 """End-to-end smoke test: train -> evaluate -> export TFLite -> predict.
 
-Runs the real pipeline on a tiny synthetic dataset with randomly initialised
-backbones. It asserts nothing about accuracy - only that every stage of the
+Runs the real pipeline on a tiny synthetic dataset with a randomly initialised
+backbone. It asserts nothing about accuracy - only that every stage of the
 Chapter Three methodology executes and produces the artefacts the mobile app
-consumes. Marked ``slow`` because it builds both backbones and converts them.
+consumes. Marked ``slow`` because it builds and converts the full backbone.
 
     pytest tests/test_pipeline_smoke.py -m slow
 """
@@ -55,7 +55,9 @@ def trained(dataset_dir: Path, tmp_path_factory):
 
     artifact_dir = tmp_path_factory.mktemp("artifacts")
     config = Config(
-        data=DataConfig(data_dir=dataset_dir),
+        # A reduced input keeps the run quick; the pipeline stages under test
+        # are resolution-independent.
+        data=DataConfig(data_dir=dataset_dir, image_size=(128, 128)),
         model=ModelConfig(weights=None),  # offline: no ImageNet download
         train=TrainConfig(
             batch_size=4,
@@ -72,7 +74,7 @@ def trained(dataset_dir: Path, tmp_path_factory):
 def test_training_writes_expected_artifacts(trained) -> None:
     _, history, _, artifact_dir = trained
 
-    assert (artifact_dir / "cassava_hybrid.keras").exists()
+    assert (artifact_dir / "cassava_efficientnetb3.keras").exists()
     assert (artifact_dir / "splits.json").exists()
     assert (artifact_dir / "class_weights.json").exists()
 
@@ -118,7 +120,7 @@ def test_tflite_export_matches_keras_predictions(trained, tmp_path: Path) -> Non
 
     model, _, config, artifact_dir = trained
     summary = export(
-        artifact_dir / "cassava_hybrid.keras", tmp_path, config, benchmark=True
+        artifact_dir / "cassava_efficientnetb3.keras", tmp_path, config, benchmark=True
     )
 
     tflite_path = Path(summary["tflite_path"])
@@ -129,12 +131,13 @@ def test_tflite_export_matches_keras_predictions(trained, tmp_path: Path) -> Non
     # The labels manifest is the app's contract with the model.
     labels = json.loads(labels_path.read_text())
     assert [entry["code"] for entry in labels["classes"]] == list(CLASS_NAMES)
-    assert labels["input"]["width"] == 224 and labels["input"]["height"] == 224
+    assert labels["input"]["width"] == 128 and labels["input"]["height"] == 128
     assert labels["input"]["normalization"] == "pixel / 255.0"
 
-    # Quantisation must not change which class wins.
+    # Both predictors derive their preprocessing size from the model itself,
+    # so neither needs to be told the training resolution.
     image = next((config.data.data_dir / CLASS_NAMES[0]).glob("*.jpg"))
-    keras_result = predict_keras(artifact_dir / "cassava_hybrid.keras", image)
+    keras_result = predict_keras(artifact_dir / "cassava_efficientnetb3.keras", image)
     tflite_result = predict_tflite(tflite_path, image)
 
     assert keras_result["predicted_class"] == tflite_result["predicted_class"]

@@ -18,7 +18,7 @@ export class PermissionDeniedError extends Error {
 const PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
   mediaTypes: ImagePicker.MediaTypeOptions.Images,
   allowsEditing: true,
-  // A square crop matches the model's 224 x 224 input, so the farmer chooses
+  // A square crop matches the model's square input, so the farmer chooses
   // what gets analysed instead of the resize silently distorting the leaf.
   aspect: [1, 1],
   quality: 1,

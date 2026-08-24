@@ -4,11 +4,18 @@
  * Deliberately free of native imports so it can be unit-tested on its own -
  * this is the code that has to agree, byte for byte, with the Python
  * preprocessing in `model/cassavaguard/data.py`.
+ *
+ * The input geometry is read from `labels.json`, which the TFLite exporter
+ * writes from the same `DataConfig` the model was trained with. Hard-coding it
+ * here would mean a resolution change had to be remembered in two languages;
+ * reading it means re-exporting the model is enough.
  */
 
-export const INPUT_WIDTH = 224;
-export const INPUT_HEIGHT = 224;
-export const INPUT_CHANNELS = 3;
+import labels from "../../assets/model/labels.json";
+
+export const INPUT_WIDTH = labels.input.width;
+export const INPUT_HEIGHT = labels.input.height;
+export const INPUT_CHANNELS = labels.input.channels;
 export const INPUT_SIZE = INPUT_WIDTH * INPUT_HEIGHT * INPUT_CHANNELS;
 
 /**
