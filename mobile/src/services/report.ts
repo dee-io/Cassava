@@ -1,6 +1,7 @@
-/** Plain-text scan report for the "Share / Save Report" action (Figure 3.6c). */
+/** Plain-text scan report for the share action on the diagnosis screen. */
 
 import { getDisease } from "@/constants/diseases";
+import { DISEASES } from "@/constants/diseases";
 import { ranked } from "@/services/softmax";
 import type { ScanRecord } from "@/services/types";
 
@@ -9,30 +10,30 @@ export function formatReport(record: ScanRecord): string {
   const when = new Date(record.scannedAt).toLocaleString();
 
   const distribution = ranked(record.probabilities)
-    .map((entry) => `  ${entry.code.padEnd(8)} ${(entry.probability * 100).toFixed(1)}%`)
+    .map((entry) => `  ${DISEASES[entry.code].name.padEnd(18)} ${(entry.probability * 100).toFixed(1)}%`)
     .join("\n");
 
   return [
-    "CassavaGuard - Leaf Disease Report",
-    "==================================",
-    `Date            : ${when}`,
-    `Diagnosis       : ${disease.label}${disease.healthy ? "" : ` (${record.code})`}`,
-    `Confidence      : ${(record.confidence * 100).toFixed(1)}%`,
-    `Inference time  : ${record.latencyMs} ms`,
-    record.demo ? "MODE            : DEMO - not a real diagnosis" : "",
+    "CassavaGuard — Leaf Diagnosis",
+    "=============================",
+    `Date        : ${when}`,
+    `Diagnosis   : ${disease.fullName}`,
+    `Confidence  : ${(record.confidence * 100).toFixed(1)}%`,
+    `Analysed in : ${record.latencyMs} ms`,
+    record.demo ? "MODE        : DEMO — not a real diagnosis" : "",
     "",
-    "Full class probabilities:",
+    "All classes:",
     distribution,
     "",
-    "Symptoms associated with this class:",
+    "What to look for:",
     ...disease.symptoms.map((symptom) => `  - ${symptom}`),
     "",
-    "Recommended action:",
-    ...disease.treatment.map((step) => `  - ${step}`),
+    disease.healthy ? "Keep it that way:" : "Do this now:",
+    ...disease.actions.map((action) => `  - ${action}`),
     "",
-    "Generated on-device by CassavaGuard (modified EfficientNetB3 model).",
-    "This is a decision-support tool; confirm serious outbreaks with an agricultural",
-    "extension officer.",
+    "Analysed on-device by CassavaGuard (modified EfficientNetB3).",
+    "This is a decision-support tool; confirm serious outbreaks with an",
+    "agricultural extension officer.",
   ]
     .filter((line) => line !== "")
     .join("\n");

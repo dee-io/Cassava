@@ -3,7 +3,7 @@ import type { DiseaseCode } from "@/constants/diseases";
 export interface Prediction {
   /** Winning class. */
   code: DiseaseCode;
-  /** Full disease name. */
+  /** Full disease name, captured at scan time. */
   label: string;
   /** Softmax probability of the winning class, in [0, 1]. */
   confidence: number;

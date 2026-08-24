@@ -19,7 +19,7 @@ function makeRecord(overrides: Partial<ScanRecord> = {}): ScanRecord {
 }
 
 describe("formatReport", () => {
-  it("reports the diagnosis, confidence and latency", () => {
+  it("reports the diagnosis, confidence and timing", () => {
     const report = formatReport(makeRecord());
 
     expect(report).toContain("Cassava Mosaic Disease");
@@ -27,33 +27,34 @@ describe("formatReport", () => {
     expect(report).toContain("312 ms");
   });
 
-  it("lists every class probability", () => {
+  it("lists every class by its plain-language name", () => {
     const report = formatReport(makeRecord());
 
-    for (const code of ["CBB", "CBSD", "CGM", "CMD", "Healthy"]) {
-      expect(report).toContain(code);
+    for (const name of ["Bacterial Blight", "Brown Streak", "Green Mottle", "Mosaic Disease", "Healthy"]) {
+      expect(report).toContain(name);
     }
   });
 
-  it("includes symptoms and recommended action", () => {
+  it("includes what to look for and what to do", () => {
     const report = formatReport(makeRecord());
 
-    expect(report).toContain("Mosaic or mottled yellow-and-green leaf patterns");
-    expect(report).toContain("Recommended action:");
+    expect(report).toContain("Yellow-and-green mosaic patterning across the leaf");
+    expect(report).toContain("Do this now:");
+    expect(report).toContain("Uproot and destroy the plant");
+  });
+
+  it("switches the action heading for a healthy leaf", () => {
+    const probabilities = toProbabilities([0.01, 0.01, 0.01, 0.01, 0.96]);
+    const report = formatReport(
+      makeRecord({ code: "Healthy", confidence: probabilities.Healthy, probabilities }),
+    );
+
+    expect(report).toContain("Keep it that way:");
+    expect(report).not.toContain("Do this now:");
   });
 
   it("marks demo output so it cannot be mistaken for a diagnosis", () => {
     expect(formatReport(makeRecord({ demo: true }))).toContain("DEMO");
     expect(formatReport(makeRecord({ demo: false }))).not.toContain("DEMO");
-  });
-
-  it("omits the class code for a healthy leaf", () => {
-    const probabilities = toProbabilities([0.01, 0.01, 0.01, 0.01, 0.96]);
-    const report = formatReport(
-      makeRecord({ code: "Healthy", label: "Healthy", confidence: probabilities.Healthy, probabilities }),
-    );
-
-    expect(report).toContain("Diagnosis       : Healthy");
-    expect(report).not.toContain("(Healthy)");
   });
 });

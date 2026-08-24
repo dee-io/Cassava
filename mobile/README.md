@@ -7,12 +7,25 @@ targets often have neither (Section 1.6).
 
 ## Screens
 
+Three tabs, with the two per-leaf screens stacked above them:
+
 | Screen | What it does |
 |---|---|
-| **Home** | Take a photo or pick from the gallery; lists recent scans. |
-| **Processing** | Preview, progress, and the model actually running. |
-| **Result** | Verdict, confidence score, symptoms, full class probabilities, share/save. |
-| **Treatment** | Numbered field guidance for the detected class. |
+| **Scan** (tab) | Photograph a leaf or pick one, with the capture tips that decide whether a photo is usable. |
+| **History** (tab) | Every scan kept on the phone, counted healthy against diseased. |
+| **Guide** (tab) | All five conditions with urgency badges — read before scouting, not after. |
+| **Analysing** | Preview and progress while the model runs. |
+| **Diagnosis** | Verdict, urgency, all five classes, and what to do now. |
+
+### Naming
+
+The interface never shows the model's class codes. A farmer reads
+"Mosaic Disease", not "CMD" — the codes stay in `labels.json` and the model
+contract. A test enforces this.
+
+`CGM` is **Cassava Green Mottle**, matching the Kaggle dataset's own label. It is
+not the cassava green mite: that is a different organism, and naming it that way
+would describe something the model was never trained on.
 
 ## Setup
 

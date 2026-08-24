@@ -8,7 +8,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { MAX_HISTORY_ENTRIES } from "@/config";
-import { DISEASE_ORDER, type DiseaseCode } from "@/constants/diseases";
+import { DISEASES, DISEASE_ORDER, type DiseaseCode } from "@/constants/diseases";
 import type { Prediction, ScanRecord } from "@/services/types";
 
 const STORAGE_KEY = "cassavaguard.scans.v1";
@@ -67,4 +67,19 @@ export async function addScan(
 
 export async function clearHistory(): Promise<void> {
   await AsyncStorage.removeItem(STORAGE_KEY);
+}
+
+export interface HistorySummary {
+  total: number;
+  healthy: number;
+  diseased: number;
+}
+
+/** Counts for the header of the history tab. */
+export function summarise(records: ScanRecord[]): HistorySummary {
+  let healthy = 0;
+  for (const record of records) {
+    if (DISEASES[record.code].healthy) healthy += 1;
+  }
+  return { total: records.length, healthy, diseased: records.length - healthy };
 }

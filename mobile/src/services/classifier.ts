@@ -66,7 +66,7 @@ function buildPrediction(
   const code = argmax(probabilities);
   return {
     code,
-    label: getDisease(code).label,
+    label: getDisease(code).fullName,
     confidence: probabilities[code],
     probabilities,
     latencyMs,

@@ -1,123 +1,180 @@
 /**
- * Disease taxonomy, symptoms and field guidance.
+ * The five conditions the model classifies, with the field guidance shown
+ * around each one.
  *
- * The `code` order MUST match `CLASS_NAMES` in `model/cassavaguard/config.py`,
- * because the model's softmax output is positional. `assets/model/labels.json`,
- * written by the TFLite exporter, is the authoritative copy of that order and
- * is checked against this table at runtime by `classifier.ts`.
+ * `code` is the contract with the model: its order MUST match `CLASS_NAMES` in
+ * `model/cassavaguard/config.py`, because the softmax output is positional.
+ * `assets/model/labels.json`, written by the TFLite exporter, is the
+ * authoritative copy of that order and is checked against this table at
+ * runtime by `classifier.ts`.
+ *
+ * Everything else here is written for a farmer standing in a field. The codes
+ * are kept out of the interface: someone diagnosing a plant needs to read
+ * "Bacterial Blight", not "CBB".
  */
 
 export type DiseaseCode = "CBB" | "CBSD" | "CGM" | "CMD" | "Healthy";
 
+/** How quickly the farmer needs to act. Drives the badge on the guide. */
+export type Urgency = "act-now" | "act-soon" | "monitor" | "none";
+
 export interface DiseaseInfo {
   code: DiseaseCode;
-  /** Full name as used in the dissertation. */
-  label: string;
-  /** Cause, as given in Section 1.7 (Definition of Terms). */
-  cause: string;
+  /** Short name used in results and history. */
+  name: string;
+  /** Full name used as a guide heading. */
+  fullName: string;
   healthy: boolean;
-  /** Observable leaf symptoms, shown on the result screen. */
+  urgency: Urgency;
+  /** One-paragraph description for the guide. */
+  summary: string;
+  /** What to look for on the leaf. */
   symptoms: string[];
-  /** Practical steps a smallholder farmer can take. */
-  treatment: string[];
+  /** Concrete steps, ordered by what matters most. */
+  actions: string[];
+  /** Thumbnail tint used when a scan has no image. */
+  swatch: string;
 }
+
+export const URGENCY_LABEL: Record<Urgency, string> = {
+  "act-now": "Act now",
+  "act-soon": "Act soon",
+  monitor: "Monitor closely",
+  none: "No action needed",
+};
 
 export const DISEASE_ORDER: DiseaseCode[] = ["CBB", "CBSD", "CGM", "CMD", "Healthy"];
 
 export const DISEASES: Record<DiseaseCode, DiseaseInfo> = {
   CBB: {
     code: "CBB",
-    label: "Cassava Bacterial Blight",
-    cause: "Bacterial infection by Xanthomonas axonopodis pv. manihotis.",
+    name: "Bacterial Blight",
+    fullName: "Cassava Bacterial Blight",
     healthy: false,
+    urgency: "act-soon",
+    summary:
+      "A bacterial disease that starts as water-soaked angular leaf spots and can " +
+      "progress to wilting, stem cankers and shoot dieback. It spreads fastest in wet " +
+      "weather and travels on tools and infected cuttings.",
     symptoms: [
-      "Angular water-soaked leaf spots",
-      "Leaf blight, wilting and die-back",
-      "Gum exudate on stems and petioles",
+      "Angular water-soaked spots between the leaf veins",
+      "Spots joining into brown blight, then wilting",
+      "Gum oozing from stems and leaf stalks",
     ],
-    treatment: [
-      "Remove and burn infected plants; do not compost them.",
-      "Take cuttings only from healthy, disease-free stems.",
-      "Rotate cassava with a non-host crop such as maize for one season.",
-      "Disinfect cutting tools between plants to avoid spreading the bacterium.",
-      "Avoid working in the field while the foliage is wet.",
+    actions: [
+      "Do not take cuttings from this plant or any plant near it",
+      "Avoid moving through the field while the leaves are wet",
+      "Disinfect cutlasses and pruning tools before using them elsewhere",
+      "Uproot and burn badly affected plants — do not compost them",
+      "Plant a non-host crop such as maize here next season",
     ],
+    swatch: "#B8A44E",
   },
   CBSD: {
     code: "CBSD",
-    label: "Cassava Brown Streak Disease",
-    cause: "Viral infection spread by whiteflies and infected planting material.",
+    name: "Brown Streak",
+    fullName: "Cassava Brown Streak",
     healthy: false,
+    urgency: "act-now",
+    summary:
+      "Leaf symptoms stay mild while the roots develop a dry brown necrosis that makes " +
+      "them unsellable. Because the damage is hidden underground, a mild-looking plant " +
+      "can still lose its entire harvest.",
     symptoms: [
-      "Yellow blotches or chlorosis along leaf veins",
+      "Yellow blotches or chlorosis along the leaf veins",
       "Brown streaks on green stems",
-      "Dry brown necrotic rot inside the tuberous roots",
+      "Dry brown rot inside the roots when cut open",
     ],
-    treatment: [
-      "Uproot and destroy affected plants to stop the virus spreading.",
-      "Plant certified CBSD-tolerant varieties where they are available.",
-      "Control whitefly populations, which transmit the virus.",
-      "Harvest early if infection is detected late, to limit root necrosis.",
-      "Never take cuttings from a symptomatic plant.",
+    actions: [
+      "Cut open a root from an affected plant to check for brown rot",
+      "Harvest early if the roots are still usable — the rot spreads with time",
+      "Uproot and destroy affected plants once you have checked them",
+      "Control whitefly, which carries the virus between plants",
+      "Take next season's cuttings from a clean field, not this one",
     ],
+    swatch: "#8C7A3F",
   },
   CGM: {
     code: "CGM",
-    label: "Cassava Green Mite Damage",
-    cause: "Pest infestation by the green mite Mononychellus tanajoa.",
+    name: "Green Mottle",
+    fullName: "Cassava Green Mottle",
     healthy: false,
+    urgency: "monitor",
+    summary:
+      "Green mottling and puckering of the young leaves. Plants frequently recover as " +
+      "they mature, so this is usually a matter for watching rather than uprooting.",
     symptoms: [
-      "Yellow speckling and chlorosis on young leaves",
-      "Leaf distortion and reduced leaf size",
-      "Stunted shoot tips in severe infestations",
+      "Green-on-green mottling on young leaves",
+      "Puckered, crinkled or distorted leaf edges",
+      "Shoot tips stunted while older leaves look normal",
     ],
-    treatment: [
-      "Encourage predatory mites, the recommended biological control.",
-      "Plant early in the season to avoid peak dry-season mite pressure.",
-      "Keep plants vigorous with adequate soil moisture and nutrition.",
-      "Remove and destroy heavily infested shoot tips.",
-      "Use acaricide only on severe outbreaks, following label instructions.",
+    actions: [
+      "Mark the plant and re-scan it in two to three weeks",
+      "Keep the plant vigorous with adequate water and weeding",
+      "Do not take cuttings from it until the new growth is clean",
+      "Uproot only if the shoot tips stay stunted as the plant matures",
     ],
+    swatch: "#6FA046",
   },
   CMD: {
     code: "CMD",
-    label: "Cassava Mosaic Disease",
-    cause: "Viral infection transmitted by whiteflies and infected cuttings.",
+    name: "Mosaic Disease",
+    fullName: "Cassava Mosaic Disease",
     healthy: false,
+    urgency: "act-now",
+    summary:
+      "The most widespread cassava disease in Africa. Whiteflies and infected cuttings " +
+      "spread it, and infected plants produce far smaller roots for the rest of their " +
+      "life — there is no recovery once a plant is infected.",
     symptoms: [
-      "Mosaic or mottled yellow-and-green leaf patterns",
-      "Leaf deformation and curling",
-      "Reduced leaf size and stunted growth",
+      "Yellow-and-green mosaic patterning across the leaf",
+      "Leaves twisted, curled or misshapen",
+      "Smaller leaves and stunted overall growth",
     ],
-    treatment: [
-      "Remove infected plants promptly (roguing) to reduce the virus reservoir.",
-      "Use CMD-resistant varieties for the next planting cycle.",
-      "Source cuttings only from certified disease-free stems.",
-      "Control whiteflies, the insect vector of the virus.",
-      "Inspect fields regularly during the first three months after planting.",
+    actions: [
+      "Uproot and destroy the plant — it will not recover",
+      "Check neighbouring plants for the same mosaic pattern",
+      "Control whitefly, which carries the virus between plants",
+      "Use a resistant variety and certified cuttings next season",
+      "Inspect new plantings weekly for the first three months",
     ],
+    swatch: "#C9C24A",
   },
   Healthy: {
     code: "Healthy",
-    label: "Healthy",
-    cause: "No disease symptoms detected in this leaf image.",
+    name: "Healthy",
+    fullName: "Healthy leaf",
     healthy: true,
+    urgency: "none",
+    summary:
+      "No disease pattern detected in this leaf. Keep scouting — the diseases above " +
+      "spread from neighbouring plants and from whitefly, so a clean plant today can " +
+      "be infected next month.",
     symptoms: [
-      "Uniform green colouration",
-      "No mosaic, streaking or necrotic lesions",
-      "Normal leaf shape and size",
+      "Even green colour across the whole leaf",
+      "No mottling, streaking or water-soaked spots",
+      "Normal leaf shape and size for the plant's age",
     ],
-    treatment: [
-      "Continue routine field monitoring, especially for whiteflies.",
-      "Maintain good field hygiene and remove weeds.",
-      "Keep using certified planting material for the next cycle.",
-      "Re-scan any plant that begins to show discolouration.",
+    actions: [
+      "Keep checking the field weekly, especially for whitefly",
+      "Keep the plot weeded and free of crop debris",
+      "Take next season's cuttings from plants like this one",
+      "Re-scan any plant that starts to change colour",
     ],
+    swatch: "#3E8E53",
   },
 };
 
-/** Below this confidence the result is shown as uncertain rather than a diagnosis. */
+/** Below this confidence the result is shown as uncertain, not a diagnosis. */
 export const LOW_CONFIDENCE_THRESHOLD = 0.6;
+
+/** Shown on the scan screen — the difference between a usable photo and a guess. */
+export const CAPTURE_TIPS: string[] = [
+  "Fill the frame with one leaf, held flat",
+  "Use daylight and keep the sun behind you",
+  "Use a plain background such as soil or your hand",
+  "Photograph young leaves — symptoms show there first",
+];
 
 export function getDisease(code: DiseaseCode): DiseaseInfo {
   return DISEASES[code];

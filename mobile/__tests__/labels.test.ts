@@ -1,5 +1,5 @@
 import labels from "../assets/model/labels.json";
-import { DISEASES, DISEASE_ORDER } from "../src/constants/diseases";
+import { DISEASES, DISEASE_ORDER, URGENCY_LABEL } from "../src/constants/diseases";
 import { INPUT_HEIGHT, INPUT_WIDTH } from "../src/services/tensor";
 
 /**
@@ -10,12 +10,6 @@ import { INPUT_HEIGHT, INPUT_WIDTH } from "../src/services/tensor";
 describe("model/app taxonomy contract", () => {
   it("uses the same class order as the exported model", () => {
     expect(labels.classes.map((entry) => entry.code)).toEqual(DISEASE_ORDER);
-  });
-
-  it("uses the same human-readable names", () => {
-    for (const entry of labels.classes) {
-      expect(DISEASES[entry.code as keyof typeof DISEASES].label).toBe(entry.label);
-    }
   });
 
   it("indexes classes contiguously from zero", () => {
@@ -38,19 +32,44 @@ describe("model/app taxonomy contract", () => {
     expect(labels.output.size).toBe(DISEASE_ORDER.length);
     expect(labels.output.activation).toBe("softmax");
   });
+
+  it("names CGM as green mottle, matching the dataset's own label", () => {
+    // The dataset labels CGM "Cassava Green Mottle" (a virus). Calling it green
+    // mite would name a different organism than the model was trained on.
+    const cgm = labels.classes.find((entry) => entry.code === "CGM");
+    expect(cgm?.label).toBe("Cassava Green Mottle");
+    expect(DISEASES.CGM.fullName).toBe("Cassava Green Mottle");
+  });
 });
 
 describe("disease taxonomy", () => {
-  it("describes symptoms and treatment for every class", () => {
+  it("gives every class a name, symptoms and actions", () => {
     for (const code of DISEASE_ORDER) {
       const disease = DISEASES[code];
+      expect(disease.name.length).toBeGreaterThan(0);
+      expect(disease.fullName.length).toBeGreaterThan(0);
+      expect(disease.summary.length).toBeGreaterThan(0);
       expect(disease.symptoms.length).toBeGreaterThan(0);
-      expect(disease.treatment.length).toBeGreaterThan(0);
-      expect(disease.label).not.toHaveLength(0);
+      expect(disease.actions.length).toBeGreaterThan(0);
     }
   });
 
   it("marks exactly one class as healthy", () => {
     expect(DISEASE_ORDER.filter((code) => DISEASES[code].healthy)).toEqual(["Healthy"]);
+  });
+
+  it("keeps disease codes out of the display names", () => {
+    // A farmer reads "Mosaic Disease", never "CMD".
+    for (const code of DISEASE_ORDER) {
+      expect(DISEASES[code].name).not.toMatch(/\b(CBB|CBSD|CGM|CMD)\b/);
+    }
+  });
+
+  it("assigns an urgency that has a label", () => {
+    for (const code of DISEASE_ORDER) {
+      expect(URGENCY_LABEL[DISEASES[code].urgency]).toBeTruthy();
+    }
+    expect(DISEASES.Healthy.urgency).toBe("none");
+    expect(DISEASES.CMD.urgency).toBe("act-now");
   });
 });

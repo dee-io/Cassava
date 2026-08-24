@@ -3,8 +3,8 @@
 ## Interactive app preview
 
 `app-preview.html` is a self-contained, interactive preview of the CassavaGuard
-interface — all four screens, with the real navigation flow. Open it in any
-browser, or view the published copy:
+interface — the three tabs and the two per-leaf screens, with the real
+navigation flow. Open it in any browser, or view the published copy:
 
 **https://claude.ai/code/artifact/64e3bca9-7934-4c95-9205-d3062a5ac7d3**
 

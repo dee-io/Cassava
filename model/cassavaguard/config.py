@@ -19,7 +19,7 @@ CLASS_NAMES: tuple[str, ...] = ("CBB", "CBSD", "CGM", "CMD", "Healthy")
 CLASS_LABELS: dict[str, str] = {
     "CBB": "Cassava Bacterial Blight",
     "CBSD": "Cassava Brown Streak Disease",
-    "CGM": "Cassava Green Mite Damage",
+    "CGM": "Cassava Green Mottle",
     "CMD": "Cassava Mosaic Disease",
     "Healthy": "Healthy",
 }
