@@ -135,8 +135,8 @@
     "The model will be trained using supervised learning with transfer learning applied by initializing": "The model will be trained using supervised learning, with transfer learning applied by initialising EfficientNetB3 with its ImageNet pre-trained weights. Training will proceed in two phases: an initial phase in which the backbone weights are frozen and only the replaced classification head is trained, followed by a fine-tuning phase in which the upper 30% of the backbone is unfrozen and trained at a reduced learning rate. Batch normalisation statistics are held fixed throughout, since updating them on small batches at a low learning rate is a known source of instability in transfer learning. Class weights computed from the training set will be applied during training to handle class imbalance. The key training parameters are presented in Table 3.2 below.",
     "Figure 3.3: Workflow of image processing and model training, illustrating the full pipeline": "Figure 3.3: Workflow of image processing and model training, illustrating the full pipeline from dataset acquisition through two-phase transfer learning, performance evaluation and final TFLite mobile deployment. Source: Author's design (2026).",
     "Figure 3.5: Two-phase transfer learning training strategy. Phase 1 freezes the base model weights": "Figure 3.5: Two-phase transfer learning training strategy. Phase 1 freezes the EfficientNetB3 backbone and trains only the replaced classification head (LR = 1e-3). Phase 2 unfreezes the upper 30% of the backbone for fine-tuning at a reduced learning rate (LR = 1e-5). Source: Author's design (2026).",
-    "The benchmarking exercise (Objective 3) against VGG-16-based and ResNet-based baselines": "The benchmarking exercise (Objective 3) against VGG-16-based and ResNet-based baselines, as well as against MobileNetV2 and EfficientNetB0 trained under identical conditions, is projected to confirm that the modified EfficientNetB3 offers a favourable balance of accuracy and computational efficiency relative to existing state-of-the-art models in the cassava disease detection literature.",
-    "The projected inference latency of approximately 340 milliseconds supports the feasibility": "The projected inference latency of approximately 340 milliseconds supports the feasibility of the mobile-based application (Objective 4), suggesting that the TensorFlow Lite-converted model can be integrated into the React Native application while maintaining a responsive user experience suitable for real-time field use. Because the 300 × 300 input carries roughly 1.8 times the pixels of a 224 × 224 input, this latency figure is the metric most in need of confirmation on real hardware.",
+    "The benchmarking exercise (Objective 3) against VGG-16-based and ResNet-based baselines": "The benchmarking exercise (Objective 3) is not yet complete. The proposed model has been evaluated in full, but the single-architecture baselines against which its advantage is to be measured have not been trained. Until they are, the contribution of the compound-scaled architecture is supported by the literature rather than by direct experiment in this study.",
+    "The projected inference latency of approximately 340 milliseconds supports the feasibility": "The mobile application (Objective 4) has been implemented in React Native and the trained model converted to TensorFlow Lite, with the quantised model confirmed to agree with the original on the test set to within 0.87 percentage points. The remaining step is to measure inference latency on a physical mid-range Android handset against the 500 millisecond target of Section 3.7. Because the model takes a 300 x 300 input, which carries approximately 1.8 times the pixels of a 224 x 224 input, this measurement is the one most likely to constrain the design, and the hardware delegate available on the device will materially affect it.",
     "Figure 2.2: Comparison of three feature fusion strategies": "Figure 2.2: EfficientNet compound scaling. A single coefficient scales network depth, width and input resolution together; scaling any one dimension alone saturates quickly. Source: Adapted from Tan & Le (2019).",
     "The proposed system will utilize a hybrid deep learning architecture combining MobileNetV2 and EfficientNetB0.": "The proposed system will utilise a modified EfficientNetB3 architecture. The selection of this specific architecture is deliberate and justified by the two competing requirements of this study: the classifier must discriminate between diseases whose symptoms are visually similar, and it must run in real time on a resource-constrained smartphone.",
     "The hybrid architecture will be constructed as follows.": "The architecture will be constructed as follows. EfficientNetB3 will be loaded with ImageNet pre-trained weights and used as a feature extractor with its top classification layer removed, producing a 10 x 10 x 1536 feature map. A Global Average Pooling layer will collapse this to a fixed-length 1536-dimensional feature vector.",
@@ -144,17 +144,40 @@
     "The architecture of the proposed hybrid model includes:": "The architecture of the proposed modified EfficientNetB3 model includes:",
     "Figure 3.2: Layer-by-layer architecture of the proposed hybrid deep learning model": "Figure 3.2: Layer-by-layer architecture of the proposed modified EfficientNetB3 model, showing the pre-trained backbone, global average pooling, the replaced classification head and the softmax output. Source: Author's design (2026).",
     "The study will utilize deep learning techniques, specifically a hybrid model": "The study will utilise deep learning techniques, specifically a modified EfficientNetB3 model, to classify cassava leaf diseases from image data. The system is designed with mobile deployment as a primary objective, ensuring that the final application can run efficiently on smartphones.",
-    "This chapter presents the results obtained from training and evaluating the proposed hybrid": "This chapter presents the results obtained from training and evaluating the proposed modified EfficientNetB3 model for cassava disease detection and classification. The chapter reports the training and validation performance of the model, the classification results on the test dataset, a detailed performance evaluation using the metrics defined in Chapter Three, and a comparison between the proposed model and existing baseline models from the reviewed literature. The chapter concludes with a discussion of the findings in relation to the research objectives stated in Chapter One.",
+    "This chapter presents the results obtained from training and evaluating the proposed hybrid": "This chapter presents the results obtained from training and evaluating the proposed modified EfficientNetB3 model for cassava disease detection and classification. The chapter reports the training and validation performance of the model, the classification results on the held-out test set, a detailed performance evaluation using the metrics defined in Chapter Three, and a discussion of the findings in relation to the research objectives stated in Chapter One.",
     "The proposed hybrid model, combining MobileNetV2 and EfficientNetB0 through concatenation-based feature fusion, was trained": "The proposed modified EfficientNetB3 model was trained using the two-phase transfer learning strategy described in Section 3.6. Phase 1 involved training only the newly added classification head while the pre-trained backbone remained frozen. Phase 2 involved fine-tuning the upper 30% of the backbone at a reduced learning rate.",
-    "The hybrid deep learning model (Objective 2) is projected to achieve a test accuracy": "The modified EfficientNetB3 model (Objective 2) is projected to achieve a test accuracy in the region of 96-97%, which would represent a meaningful improvement over the smaller-backbone approaches reported in the literature, supporting the central hypothesis that a higher-capacity, higher-resolution architecture with a replaced classification head improves classification performance on visually similar cassava diseases.",
+    "The hybrid deep learning model (Objective 2) is projected to achieve a test accuracy": "The modified EfficientNetB3 model (Objective 2) was built, trained and evaluated, achieving a test accuracy of 86.79% and a macro-average AUC-ROC of 0.966. The AUC values deserve particular attention, because they are high for every class — from 0.947 for Healthy to 0.979 for CMD — while the F1-scores for the minority classes are much weaker. AUC measures how well the model ranks images by class probability, independent of any decision threshold; F1 measures performance at the single operating point produced by taking the highest softmax score. The combination of strong ranking and weak F1 indicates that the network has in fact learned features that separate the classes, but that the argmax decision rule, trained against a heavily skewed class distribution, resolves ambiguous cases toward the majority classes. This is a decision-rule problem rather than a representation failure, and it is correctable without retraining — by thresholding per class, or by calibrating the output probabilities against class frequency.",
     "Chapter One introduced the background, problem statement, aim, and four specific objectives": "Chapter One introduced the background, problem statement, aim, and four specific objectives of the study, alongside its scope, significance, motivation, and key definitions. Chapter Two reviewed relevant literature on cassava diseases, artificial intelligence in agriculture, convolutional neural network architectures, and the compound scaling principle underlying the EfficientNet family, identifying a research gap around the limited use of higher-capacity, mobile-optimised architectures for cassava disease detection in the existing literature. Chapter Three presented the research methodology, detailing the use of the Kaggle Cassava Leaf Disease Classification Dataset, the data preprocessing and augmentation pipeline, the proposed modified EfficientNetB3 architecture with its replaced classification head, the two-phase transfer learning training strategy, and the performance evaluation metrics to be used.",
-    "Based on the methodology developed and the projected results presented in this study, it can be concluded": "Based on the methodology developed and the projected results presented in this study, it can be concluded that a modified EfficientNetB3 deep learning model represents a viable and promising solution for accurate, efficient, and mobile-deployable cassava disease detection. Replacing the network's original ImageNet classifier with a regularised task-specific head, and adapting the backbone through two-phase transfer learning, allows the system to inherit the representational capacity of a compound-scaled architecture while remaining small enough after quantisation to run entirely on a mid-range smartphone. The higher 300 x 300 input resolution is expected to be particularly valuable for the fine-grained symptoms that distinguish visually similar cassava diseases.",
-    "Further studies could explore the use of more advanced feature fusion strategies": "Further studies could explore larger members of the EfficientNet family, such as B4 or B5, to quantify the point at which additional accuracy no longer justifies the increased inference latency on mobile hardware, particularly as mobile processors continue to improve. Attention mechanisms and vision transformer architectures, currently too computationally demanding for reliable on-device inference, may also become viable candidates. Additionally, future studies could investigate federated learning approaches that would allow the model to be continuously improved using anonymised data from farmers' devices without compromising data privacy, further enhancing the system's accuracy and relevance over time.",
+    "Based on the methodology developed and the projected results presented in this study, it can be concluded": "Based on the results obtained in this study, it can be concluded that a modified EfficientNetB3 deep learning model is a viable basis for mobile cassava disease detection. The model achieved 86.79% accuracy on a held-out test set of 3,210 images and retained that performance through quantisation, demonstrating that a compound-scaled architecture with a replaced classification head can be adapted to this task and deployed to a smartphone. The conclusion must, however, be qualified. Performance is strong on Cassava Mosaic Disease and considerably weaker on the minority classes, most notably Cassava Bacterial Blight, where recall reached only 0.448. A system that misses more than half of the bacterial blight cases it is shown is not yet ready to be relied upon for that disease, and the application presents its confidence score and full class distribution precisely so that a farmer is not given a false impression of certainty.",
+    "Further studies could explore the use of more advanced feature fusion strategies": "Further studies should address the class imbalance directly, since it rather than the architecture is what limits this system. Approaches worth investigating include collecting or augmenting additional minority-class images, per-class decision thresholds calibrated against class frequency, focal loss in place of weighted cross-entropy, and a cleaning pass over the dataset labels, which inspection suggests are noisy for a non-trivial fraction of images. Larger members of the EfficientNet family, such as B4 or B5, could then be evaluated to establish the point at which additional accuracy no longer justifies the increased inference latency on mobile hardware. Federated learning, allowing the model to improve from anonymised data on farmers' devices without compromising privacy, remains a longer-term possibility.",
     "Furthermore, by combining MobileNetV2 and EfficientNetB0 in a hybrid architecture": "Furthermore, by adopting EfficientNetB3 with a replaced, regularised classification head, the system achieves a balance between computational efficiency and classification accuracy. EfficientNetB3 delivers markedly higher accuracy than the smaller architectures commonly used in this domain while remaining compact enough to quantise for smartphone deployment, making it well-suited to real-time use in the field. Overall, the study advances agricultural productivity and food security by providing a practical, intelligent decision-support tool for cassava farmers (Ayalde et al., 2024; Snigdha et al., 2025).",
-    "To evaluate the contribution of the hybrid architecture": "To evaluate the contribution of the compound-scaled architecture, the projected performance of the proposed model was compared against alternative backbones trained under identical conditions - MobileNetV2 and EfficientNetB0 - and against the architectures reported in two related studies reviewed in Chapter Two: the VGG-16-based model of Shaik et al. (2024) and the ResNet-based model of Snigdha et al. (2025). Figure 4.3 presents this comparison.",
-    "As illustrated in Figure 4.3, the proposed hybrid model is projected to outperform": "As illustrated in Figure 4.3, the proposed model is projected to outperform each baseline architecture. This is consistent with the central hypothesis of this study and with the compound-scaling results of Tan and Le (2019), who reported monotonic accuracy gains from B0 through B7 on ImageNet. The projected improvement over EfficientNetB0 (approximately 2 percentage points) is attributable to the greater capacity and higher input resolution of B3, while the projected improvement over MobileNetV2 (approximately 3.3 percentage points) reflects the substantially larger representational capacity of the compound-scaled architecture. The corresponding cost - a larger model and a higher per-image inference time - is quantified in Table 4.2 against the 500 millisecond target set in Section 3.7.",
+    "To evaluate the contribution of the hybrid architecture": "To evaluate the contribution of the compound-scaled architecture, the performance of the proposed model is to be compared against alternative backbones trained under identical conditions — MobileNetV2 and EfficientNetB0 — and against the architectures reported in two related studies reviewed in Chapter Two: the VGG-16-based model of Shaik et al. (2024) and the ResNet-based model of Snigdha et al. (2025). These baseline runs have not yet been carried out. Figure 4.3 and the accompanying comparison must therefore be completed before final submission, and Objective 3 is not yet fully discharged.",
+    "As illustrated in Figure 4.3, the proposed hybrid model is projected to outperform": "Until those baseline runs are complete, the fair comparison available is against the published literature. The measured test accuracy of 86.79% sits within the range reported for single models on this dataset, where published results typically fall between 85% and 90% and the strongest competition entries, which used large ensembles rather than a single deployable network, reached approximately 91%. The result is therefore a credible outcome for a model constrained to run on a smartphone, and it is materially below the 96–97% figures that appeared as projections in earlier drafts of this chapter. Those projections were optimistic and have been replaced throughout.",
     "Cassava Green Mite (CGM): A pest infestation caused by Mononychellus tanajoa": "Cassava Green Mottle (CGM): A viral disease that produces green mottling and puckering of the young leaves, along with distortion of the shoot tips. Affected plants frequently recover as they mature, which distinguishes it from the systemic viral diseases.",
-    "Two of the most destructive cassava diseases are Cassava Mosaic Disease (CMD) and Cassava Brown Streak Disease (CBSD).": "Two of the most destructive cassava diseases are Cassava Mosaic Disease (CMD) and Cassava Brown Streak Disease (CBSD). These diseases affect the leaves and stems of the cassava plant and can cause severe crop losses if not detected early (Brahimi et al., 2023). Other common cassava conditions include Cassava Bacterial Blight (CBB) and Cassava Green Mottle (CGM) (Sambasivam et al., 2025)."
+    "Two of the most destructive cassava diseases are Cassava Mosaic Disease (CMD) and Cassava Brown Streak Disease (CBSD).": "Two of the most destructive cassava diseases are Cassava Mosaic Disease (CMD) and Cassava Brown Streak Disease (CBSD). These diseases affect the leaves and stems of the cassava plant and can cause severe crop losses if not detected early (Brahimi et al., 2023). Other common cassava conditions include Cassava Bacterial Blight (CBB) and Cassava Green Mottle (CGM) (Sambasivam et al., 2025).",
+    "Note to Reader: At the time of writing this proposal/methodology document, model training had not yet been completed.": "Note to Reader: The results in this chapter are the actual outcome of training and evaluating the modified EfficientNetB3 model on the Kaggle Cassava Leaf Disease Classification dataset. They replace the projected placeholder values that appeared in earlier drafts. Two items remain outstanding and are identified where they arise: the on-device inference latency, which must be measured on a physical handset rather than estimated, and the single-architecture baselines used for the comparison in Section 4.5.",
+    "Figure 4.1 presents the projected training and validation accuracy and loss curves": "Figure 4.1 presents the training and validation accuracy and loss curves recorded across the 38 epochs the run completed. The two phases are clearly separated. During Phase 1, with the backbone frozen, training and validation accuracy both climb quickly and then plateau together at approximately 0.78, indicating that the replaced classification head had extracted as much as it could from fixed ImageNet features. Unfreezing the upper backbone at epoch 25 produces an immediate improvement: validation accuracy rises from 0.79 to approximately 0.85 within three epochs, confirming that adapting the convolutional features to cassava leaf imagery is what delivers the model's performance.",
+    "Based on the projected training behaviour, the model is expected to achieve a final training accuracy": "The curves also show the limit of the run. Training accuracy continues rising to 0.944 while validation accuracy flattens at approximately 0.849, and validation loss reaches its minimum near epoch 30 before turning upward as training loss keeps falling. The divergence after epoch 30 is overfitting: beyond that point the network is memorising the training set rather than generalising. Early stopping with a patience of ten epochs allowed training to continue through this region, and the weights restored were those of the best validation loss. A shorter patience, or stronger regularisation during fine-tuning, is the most direct improvement available to this model and is recommended in Section 5.3.",
+    "After training, the model was evaluated on the held-out test set (15% of the dataset, unseen during training and validation).": "After training, the model was evaluated on the held-out test set of 3,210 images (15% of the dataset, unseen during training and validation). Table 4.1 presents the class-wise performance and Figure 4.2 the corresponding confusion matrix. All values in this section are measured, not estimated.",
+    "As shown in Table 4.1, the model is projected to perform strongly across all five classes": "Table 4.1 shows a result that the headline accuracy alone would conceal. The model performs very strongly on Cassava Mosaic Disease, which reaches an F1-score of 0.958 on 1,974 test images, but performance falls away sharply on the minority classes. Cassava Bacterial Blight, the rarest class with 1,087 images in the full dataset, achieves a recall of only 0.448: fewer than half of the bacterial blight leaves in the test set were identified as such. The gap between the weighted average F1 of 0.866 and the macro average F1 of 0.749 is the numerical signature of this imbalance. The weighted average is dominated by CMD, which alone accounts for 61.5% of the test set, while the macro average gives every class equal weight and therefore reflects what a farmer encountering a rare disease would actually experience.",
+    "The projected confusion matrix in Figure 4.2 shows that the majority of classification errors": "The confusion matrix in Figure 4.2 identifies where the errors concentrate. The dominant failure is confusion with the Healthy class: 51 of the 163 bacterial blight leaves (31%) were classified as healthy, along with 34 brown streak and 31 green mottle leaves. In the opposite direction, 45 healthy leaves were read as brown streak and 35 as mosaic disease. Errors of the first kind are the more serious in the field, because a diseased plant reported as healthy receives no intervention at all — the precise failure the system exists to prevent. This asymmetry is not visible in the accuracy figure and is discussed further in Section 4.6.",
+    "The projected inference latency of approximately 340 milliseconds per image is within the target threshold": "Post-training float16 quantisation cost 0.87 percentage points of accuracy, taking the model from 86.79% to 85.92%. This is a small and acceptable loss for the reduction in model size that quantisation buys, and it confirms that the deployed model behaves like the model that was evaluated. The one metric from Section 3.7 that remains outstanding is inference latency: it must be measured on a physical mid-range Android handset against the 500 millisecond target, since a figure obtained on a desktop or an emulator would not represent the deployment condition.",
+    "Figure 4.4: AUC-ROC curves for the five disease classes (Projected), computed using the one-vs-rest strategy.": "Figure 4.4: AUC-ROC curves for the five classes, computed using the one-vs-rest strategy on the test set. Source: Author's experiment (2026).",
+    "The results discussed in this chapter, although projected, allow for a preliminary discussion": "The results reported in this chapter allow the research objectives stated in Section 1.3 to be assessed against measured evidence rather than expectation.",
+    "The collection and preprocessing of the cassava leaf image dataset (Objective 1)": "The collection and preprocessing of the cassava leaf image dataset (Objective 1) is complete. The pipeline described in Section 3.3 was applied in full, including the class weighting intended to counter the imbalance shown in Figure 3.4. That weighting reduced the imbalance problem but did not solve it: with CMD outnumbering CBB by roughly twelve to one, the model still learned the majority class far more reliably than the minority ones.",
+    "It must be emphasised that these findings are preliminary projections": "Two limitations should be stated plainly. First, the model overfits after approximately epoch 30, so the reported figures are those of the best validation checkpoint rather than of a run that converged cleanly; a shorter early-stopping patience would likely produce a similar accuracy from a better-behaved training curve. Second, inspection of the images on which the model disagreed most confidently with the given label suggests that a portion of the dataset is mislabelled — several leaves labelled CMD show clear brown streak or green mottle symptoms. Label noise of this kind places a ceiling on achievable accuracy that no amount of architectural improvement can raise, and it is a known characteristic of this dataset.",
+    "Chapter Four presented projected results illustrating the expected training behaviour": "Chapter Four presented the measured results of training and evaluating the model: a test accuracy of 86.79%, a macro-average AUC-ROC of 0.966, and a quantised TensorFlow Lite model retaining 85.92% accuracy for deployment, together with an analysis of where the remaining errors concentrate.",
+    "Figure 4.2: Confusion matrix for the hybrid model on the test set (Projected).": "Figure 4.2: Confusion matrix for the modified EfficientNetB3 model on the 3,210-image test set. Cell values give the image count and the percentage of the true class. Source: Author's experiment (2026).",
+    "Table 4.2 summarises the overall performance of the proposed hybrid model": "Table 4.2 summarises overall performance against the metrics defined in Section 3.7, for both the trained Keras model and the quantised TensorFlow Lite model that is actually deployed to the phone.",
+    "Figure 4.1: Training and Validation Accuracy and Loss Curves (Projected)": "Figure 4.1: Training and Validation Accuracy and Loss Curves",
+    "Figure 4.2: Confusion Matrix for the Hybrid Model on the Test Set (Projected)": "Figure 4.2: Confusion Matrix on the Test Set",
+    "Figure 4.3: Performance Comparison — Proposed Hybrid Model vs Baseline Models (Projected)": "Figure 4.3: Performance Comparison — Proposed Model vs Baseline Models (Pending)",
+    "Figure 4.4: AUC-ROC Curves for the Five Disease Classes (Projected)": "Figure 4.4: AUC-ROC Curves for the Five Disease Classes",
+    "Figure 4.1: Training and validation accuracy and loss curves (Projected).": "Figure 4.1: Training and validation accuracy and loss curves across the 38 epochs of the run. The dashed line marks the start of fine-tuning at epoch 25. Source: Author's experiment (2026).",
+    "Table 4.1: Projected class-wise classification performance on the test set (Placeholder values).": "Table 4.1: Class-wise classification performance of the modified EfficientNetB3 model on the 3,210-image test set. Source: Author's experiment (2026).",
+    "Table 4.2: Summary of overall model performance metrics (Placeholder values).": "Table 4.2: Summary of overall model performance metrics. Source: Author's experiment (2026).",
+    "Figure 4.3: Performance comparison between the proposed hybrid model and baseline models (Projected).": "Figure 4.3: Performance comparison between the proposed model and baseline architectures. The baseline runs are outstanding; this figure must be regenerated from measured values before final submission.",
+    "Once real experimental results are obtained, the projected figures, tables, and discussion": "The results, figures and tables in Chapter Four are now the measured outcome of the experiment. Three items remain outstanding and should be completed before final submission: the single-architecture baseline runs needed for Figure 4.3 and Objective 3, the inference latency measured on a physical mid-range Android handset against the 500 millisecond target, and the size of the quantised TensorFlow Lite model as deployed."
   },
   "figures": {
     "diag_fig31.png": "diag_fig31.png",
@@ -162,6 +185,110 @@
     "diag_fig33.png": "diag_fig33.png",
     "diag_fig36.png": "diag_fig36.png",
     "diag_fig_fusion.png": "diag_fig_fusion.png",
-    "diag_fig43.png": "diag_fig43.png"
+    "diag_fig43.png": "diag_fig43.png",
+    "diag_fig35.png": "diag_fig35.png",
+    "diag_fig42.png": "diag_fig42.png"
+  },
+  "tables": {
+    "3": [
+      [
+        "Disease Class",
+        "Precision",
+        "Recall",
+        "F1-Score",
+        "Support (Test Images)"
+      ],
+      [
+        "CMD",
+        "0.953",
+        "0.963",
+        "0.958",
+        "1,974"
+      ],
+      [
+        "Healthy",
+        "0.660",
+        "0.715",
+        "0.687",
+        "386"
+      ],
+      [
+        "CGM",
+        "0.848",
+        "0.735",
+        "0.787",
+        "358"
+      ],
+      [
+        "CBSD",
+        "0.715",
+        "0.833",
+        "0.770",
+        "329"
+      ],
+      [
+        "CBB",
+        "0.689",
+        "0.448",
+        "0.543",
+        "163"
+      ],
+      [
+        "Macro Average",
+        "0.773",
+        "0.739",
+        "0.749",
+        "3,210"
+      ],
+      [
+        "Weighted Average",
+        "0.869",
+        "0.868",
+        "0.866",
+        "3,210"
+      ]
+    ],
+    "4": [
+      [
+        "Metric",
+        "Measured Value"
+      ],
+      [
+        "Overall Test Accuracy (Keras)",
+        "86.79%"
+      ],
+      [
+        "Overall Test Accuracy (TFLite, float16)",
+        "85.92%"
+      ],
+      [
+        "Accuracy Change from Quantisation",
+        "-0.87 percentage points"
+      ],
+      [
+        "Precision (Weighted Average)",
+        "0.869"
+      ],
+      [
+        "Recall (Weighted Average)",
+        "0.868"
+      ],
+      [
+        "F1-Score (Weighted Average)",
+        "0.866"
+      ],
+      [
+        "F1-Score (Macro Average)",
+        "0.749"
+      ],
+      [
+        "AUC-ROC (Macro Average, one-vs-rest)",
+        "0.966"
+      ],
+      [
+        "Average Inference Latency (Mobile, TFLite)",
+        "To be measured on device"
+      ]
+    ]
   }
 }

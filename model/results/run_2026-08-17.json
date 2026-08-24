@@ -1,0 +1,188 @@
+{
+  "run": "Kaggle notebook 17/8Monday, script version 343085043",
+  "date": "2026-08-17",
+  "model": "Modified EfficientNetB3",
+  "dataset": {
+    "total_images": 21397,
+    "counts": {
+      "CMD": 13158,
+      "Healthy": 2577,
+      "CGM": 2386,
+      "CBSD": 2189,
+      "CBB": 1087
+    },
+    "split": "70 / 15 / 15 stratified",
+    "test_images": 3210
+  },
+  "accuracy": {
+    "keras_test": 0.8679,
+    "tflite_float16_test": 0.8592,
+    "quantisation_delta_pp": -0.87
+  },
+  "per_class": {
+    "CBB": {
+      "precision": 0.6857,
+      "recall": 0.4417,
+      "f1": 0.5373,
+      "support": 163
+    },
+    "CBSD": {
+      "precision": 0.7042,
+      "recall": 0.8176,
+      "f1": 0.7567,
+      "support": 329
+    },
+    "CGM": {
+      "precision": 0.8377,
+      "recall": 0.7067,
+      "f1": 0.7667,
+      "support": 358
+    },
+    "CMD": {
+      "precision": 0.9591,
+      "recall": 0.9493,
+      "f1": 0.9542,
+      "support": 1974
+    },
+    "Healthy": {
+      "precision": 0.621,
+      "recall": 0.7513,
+      "f1": 0.68,
+      "support": 386
+    }
+  },
+  "averages": {
+    "macro": {
+      "precision": 0.7615,
+      "recall": 0.7333,
+      "f1": 0.739
+    },
+    "weighted": {
+      "precision": 0.8649,
+      "recall": 0.8592,
+      "f1": 0.8589
+    }
+  },
+  "confusion_matrix": {
+    "order": [
+      "CBB",
+      "CBSD",
+      "CGM",
+      "CMD",
+      "Healthy"
+    ],
+    "rows_are_true": true,
+    "matrix": [
+      [
+        73,
+        29,
+        3,
+        7,
+        51
+      ],
+      [
+        6,
+        274,
+        3,
+        12,
+        34
+      ],
+      [
+        7,
+        18,
+        263,
+        39,
+        31
+      ],
+      [
+        3,
+        17,
+        28,
+        1900,
+        26
+      ],
+      [
+        17,
+        45,
+        13,
+        35,
+        276
+      ]
+    ],
+    "model": "Keras (float32)"
+  },
+  "training": {
+    "phase1_epochs": 25,
+    "total_epochs": 38,
+    "final_train_accuracy": 0.944,
+    "final_val_accuracy": 0.849,
+    "best_val_loss_epoch_approx": 30,
+    "note": "Validation loss reaches its minimum around epoch 30 and rises afterwards while training loss keeps falling \u2014 the run continued past the point of best generalisation."
+  },
+  "pending": {
+    "device_latency_ms": "not yet measured on a handset",
+    "tflite_size_mb": "not reported",
+    "baselines": "not yet run"
+  },
+  "confusion_matrix_tflite": {
+    "order": [
+      "CBB",
+      "CBSD",
+      "CGM",
+      "CMD",
+      "Healthy"
+    ],
+    "rows_are_true": true,
+    "matrix": [
+      [
+        72,
+        26,
+        5,
+        5,
+        55
+      ],
+      [
+        7,
+        269,
+        4,
+        11,
+        38
+      ],
+      [
+        6,
+        21,
+        253,
+        35,
+        43
+      ],
+      [
+        5,
+        24,
+        30,
+        1874,
+        41
+      ],
+      [
+        15,
+        42,
+        10,
+        29,
+        290
+      ]
+    ],
+    "model": "TFLite (float16)"
+  },
+  "auc_roc_ovr": {
+    "CBB": 0.965,
+    "CBSD": 0.977,
+    "CGM": 0.964,
+    "CMD": 0.979,
+    "Healthy": 0.947,
+    "macro_avg": 0.9664
+  },
+  "extra_analyses": [
+    "Grad-CAM panels for correct and misclassified predictions",
+    "Test-time augmentation (TTA) on the TFLite model",
+    "Label-noise suspects: confident model disagreement with the given label"
+  ]
+}

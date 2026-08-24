@@ -58,12 +58,40 @@ against already-substituted text matches nothing and silently leaves the old
 argument in place — which is exactly what happened to Section 1.6 in the first
 revision — so the script now reports unmatched keys and exits non-zero.
 
+## Chapter Four now carries measured results
+
+The training run of 17 August 2026 replaced every projected value. Tables 4.1
+and 4.2, the discussion in 4.2–4.6, and the Chapter Five summary and conclusion
+are all written from `model/results/run_2026-08-17.json`:
+
+| | |
+|---|---|
+| Test accuracy (Keras) | 86.79% |
+| Test accuracy (TFLite, float16) | 85.92% |
+| Weighted F1 | 0.866 |
+| Macro F1 | 0.749 |
+| Macro AUC-ROC | 0.966 |
+
+Figure 3.4 was also **factually wrong** and is regenerated: it gave CBB as 2,448
+and its counts summed to 22,758 rather than the dataset's 21,397. The real CBB
+count is 1,087, which makes the imbalance considerably starker than the original
+figure showed — and that imbalance is the main finding of Chapter Four.
+
+`make_result_figures.py` regenerates Figures 3.4 and 4.2 from the results file.
+
 ## Still to do before submission
 
-Chapter Four remains **projected placeholder values**, as the original document
-states. Once the model is trained, replace Tables 4.1/4.2 and Figures 4.1–4.4
-with the real output from `model/notebooks/CassavaGuard_Training.ipynb`.
+Three items, all named in the text rather than papered over:
 
-The projected latency of 340 ms deserves particular scrutiny: a 300 × 300 input
-carries roughly 1.8× the pixels of 224 × 224, so this figure must be measured on
-a real handset against the 500 ms target rather than carried over.
+1. **Baseline runs** for Figure 4.3 and Objective 3 — MobileNetV2 and
+   EfficientNetB0 under identical conditions. Until these exist, the advantage
+   of the compound-scaled architecture rests on the literature, not on this
+   study's own experiment.
+2. **Inference latency on a physical handset**, against the 500 ms target. A
+   300 × 300 input carries ~1.8× the pixels of 224 × 224, so this must be
+   measured, not carried over.
+3. **The quantised model's size** as deployed.
+
+Figures 4.1 (training curves) and 4.4 (ROC curves) exist from the run but are
+not in this repository — export the PNGs from the notebook and drop them into
+`figures/` as `diag_fig41.png` and `diag_fig44.png`, then re-run the rewrite.
